@@ -12,8 +12,10 @@
 
 ## Commands and checks
 
-Use the root `Makefile` as the primary interface for development and Docker Compose operations once it is available.
-Document workflows using the corresponding Make target as it is added.
+Use the root [Makefile](../Makefile) as the primary interface. Run `make build` to build the workspace and
+`make format` to format Rust code. `make help` lists all commands. The first Rust command can download the pinned
+toolchain and components through `rustup`.
 
-After significant changes, run `make check` once the target exists, plus any integration or browser checks relevant to
-the change. Use real PostgreSQL for persistence integration tests and controlled HTTP fixtures for external providers.
+After significant changes, run `make check` for formatting, Clippy, and tests, plus any integration or browser checks
+relevant to the change. Use real PostgreSQL for persistence integration tests and controlled HTTP fixtures for external
+providers.

@@ -6,8 +6,12 @@ The first release will collect material from RSS and web search, group coverage 
 available evidence. It will draft posts with source links and let the owner review them or enable scheduled publishing
 for each channel. The web dashboard will support English and Russian, with light and dark themes.
 
-The project is in its initial documentation stage. See [Architecture](docs/architecture.md) for the design decisions
-that guide the first release.
+The project is at the Rust workspace stage. See [Architecture](docs/architecture.md) for the first release design.
+
+## Development
+
+Install Rust through `rustup` and use `make help` to list the available commands. See
+[Development](docs/development.md) for the build and check workflow.
 
 ## License
 
