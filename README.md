@@ -6,7 +6,13 @@ The first release will collect material from RSS and web search, group coverage 
 available evidence. It will draft posts with source links and let the owner review them or enable scheduled publishing
 for each channel. The web dashboard will support English and Russian, with light and dark themes.
 
-The project is at the Rust workspace stage. See [Architecture](docs/architecture.md) for the first release design.
+The HTTP server and PostgreSQL setup are ready. See [Architecture](docs/architecture.md) for the first release design.
+
+## Run locally
+
+With Docker Compose and Make installed, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`.
+Run `make up`, then open `http://localhost:3000/ready` to check the database connection.
+Use `make logs` to see recent logs and `make down` to stop the stack while keeping its data.
 
 ## Development
 

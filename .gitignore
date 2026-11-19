@@ -1,1 +1,27 @@
+# Rust build and coverage output
 /target/
+*.rs.bk
+*.profraw
+*.profdata
+
+# Local configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+/compose.override.yaml
+/compose.override.yml
+
+# Logs and crash dumps
+*.log
+/core
+/core.[0-9]*
+
+# Editors and operating systems
+/.idea/
+/.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

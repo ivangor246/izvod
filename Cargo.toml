@@ -8,3 +8,6 @@ edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 publish = false
+
+[workspace.dependencies]
+anyhow = "1.0.104"
