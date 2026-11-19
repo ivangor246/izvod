@@ -1,0 +1,48 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check line length
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import Path
+
+          patterns = ["*.rs", "*.sql", "*.sh", "*.toml", "*.yaml", "*.yml", "*.md"]
+          files = subprocess.check_output(["git", "ls-files", "-z", "--", *patterns]).decode().split("\0")
+          errors = []
+          for path in map(Path, filter(None, files)):
+              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                  if len(line) > 120:
+                      errors.append(f"{path}:{number}: {len(line)} characters (limit: 120)")
+          if errors:
+              raise SystemExit("\n".join(errors))
+          PY
+
+      - name: Check formatting, lint, and test
+        run: make check
+
+      - name: Build backend
+        run: make build
+
+      - name: Run PostgreSQL integration tests
+        run: make test-integration

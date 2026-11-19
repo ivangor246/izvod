@@ -9,6 +9,9 @@ Use real PostgreSQL for persistence integration tests and controlled HTTP fixtur
 Run `make test-integration` with Docker and `curl` installed. It checks host access, migrations, recovery after a
 database outage, graceful shutdown during startup, and database role upgrades. It removes its test stacks on exit.
 
+On pushes to `main`, [backend CI](../../.github/workflows/backend.yml) checks line length and runs `make check`,
+`make build`, and `make test-integration`.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are
