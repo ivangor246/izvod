@@ -37,12 +37,14 @@ async fn run() -> Result<()> {
         _ => bail!("Usage: izvod-server [migrate]"),
     };
 
-    let database = Postgres::connect().await?;
-    database.migrate().await?;
-    tracing::info!("Database migrations applied");
+    let mut shutdown = Box::pin(shutdown::signal().context("Could not install shutdown handlers")?);
+    let database = tokio::select! {
+        biased;
+        () = &mut shutdown => return Ok(()),
+        database = initialize_database() => database?,
+    };
 
     if let Some(address) = address {
-        let shutdown = shutdown::signal().context("Could not install shutdown handlers")?;
         let listener = TcpListener::bind(address)
             .await
             .with_context(|| format!("Could not bind HTTP listener to {address}"))?;
@@ -54,6 +56,13 @@ async fn run() -> Result<()> {
     }
 
     Ok(())
+}
+
+async fn initialize_database() -> Result<Postgres> {
+    let database = Postgres::connect().await?;
+    database.migrate().await?;
+    tracing::info!("Database migrations applied");
+    Ok(database)
 }
 
 fn bind_address() -> Result<SocketAddr> {

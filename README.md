@@ -17,7 +17,7 @@ Use `make logs` to see recent logs and `make down` to stop the stack while keepi
 ## Development
 
 Install Rust through `rustup` and use `make help` to list the available commands. See
-[Development](docs/development.md) for the build and check workflow.
+[Backend development](back/docs/development.md) for build, test, and server configuration details.
 
 ## License
 

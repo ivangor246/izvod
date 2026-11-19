@@ -37,22 +37,24 @@ impl Postgres {
 }
 
 fn connect_options() -> Result<PgConnectOptions> {
-    let mut options = PgConnectOptions::new().application_name("izvod");
+    // SQLx looks up the password file after resolving connection URL parameters.
+    let mut params = form_urlencoded::Serializer::new(String::from("postgres://?"));
+    params.append_pair("application_name", "izvod");
+    for (variable, parameter) in [
+        ("PG_HOST", "host"),
+        ("PG_DB", "dbname"),
+        ("PG_USER", "user"),
+        ("PG_PASS", "password"),
+    ] {
+        if let Some(value) = optional_env(variable)? {
+            params.append_pair(parameter, &value);
+        }
+    }
 
-    if let Some(host) = optional_env("PG_HOST")? {
-        options = options.host(&host);
-    }
-    if let Some(database) = optional_env("PG_DB")? {
-        options = options.database(&database);
-    }
-    if let Some(user) = optional_env("PG_USER")? {
-        options = options.username(&user);
-    }
-    if let Some(password) = optional_env("PG_PASS")? {
-        options = options.password(&password);
-    }
-
-    Ok(options)
+    params
+        .finish()
+        .parse()
+        .context("Could not configure PostgreSQL connection")
 }
 
 fn optional_env(name: &str) -> Result<Option<String>> {

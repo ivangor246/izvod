@@ -1,0 +1,4 @@
+services:
+  db:
+    volumes:
+      - /dev/null:/docker-entrypoint-initdb.d/10-restrict-app-role.sql:ro

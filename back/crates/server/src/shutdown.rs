@@ -21,6 +21,6 @@ pub fn signal() -> io::Result<impl Future<Output = ()>> {
             tracing::error!(%error, "Could not listen for Ctrl+C");
         }
 
-        tracing::info!("Shutting down HTTP server");
+        tracing::info!("Shutdown requested");
     })
 }

@@ -1,0 +1,37 @@
+# Backend development
+
+## Build and checks
+
+Run `make build` to build the Rust workspace and `make format` to format it. Run Cargo directly from `back/` to use
+the pinned toolchain. The first Rust command can download the toolchain and components through `rustup`.
+
+Use real PostgreSQL for persistence integration tests and controlled HTTP fixtures for external providers.
+Run `make test-integration` with Docker and `curl` installed. It checks host access, migrations, recovery after a
+database outage, graceful shutdown during startup, and database role upgrades. It removes its test stacks on exit.
+
+## Runtime and migrations
+
+Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are
+optional and default to `izvod`. PostgreSQL uses these settings when initializing an empty data volume. Changing them
+later does not rename the existing database, change its user, or reset its password.
+
+New Compose volumes use an application role that owns its database without cluster admin rights. To upgrade a volume
+from the previous Izvod setup, run `make restrict-db-role` with its original database settings, then run `make up`.
+The upgrade retains the data and application login, and moves the bootstrap role to a local admin login without
+a password. The database health check requires the application login to have no superuser rights.
+
+Compose publishes the server on the host's loopback address. Set `IZVOD_PORT` in `.env` or the environment to change
+the host port. Inside the app container, the HTTP port is fixed. Set `RUST_LOG` to adjust logging.
+`make logs` and `make down` work without the database password.
+`GET /health` returns `200` while the server is running. `GET /ready` returns `200` when PostgreSQL responds
+and `503` when it does not.
+
+The server applies embedded SQLx migrations before it starts accepting requests. Use `make migrate` to run the same
+migrations without starting the HTTP server. Add numbered SQL files under [migrations](../crates/adapters/migrations/),
+use the `izvod` schema for application tables, and preserve migrations that have already been applied.
+
+Compose passes database connection settings to the app as `PG_HOST`, `PG_DB`, `PG_USER`, and `PG_PASS`.
+When starting the server outside Compose, set `IZVOD_BIND_ADDR` to the listen address and port. The app also reads
+standard PostgreSQL variables such as `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. The app-specific
+variables take precedence when set. SQLx looks up `.pgpass` using the resolved settings when no password is supplied.
+Use `PGHOST` for Unix-domain socket paths.

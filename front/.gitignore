@@ -1,0 +1,15 @@
+# Dependencies, build output, and caches
+node_modules/
+/dist/
+/.vite/
+/.eslintcache
+*.tsbuildinfo
+npm-debug.log*
+
+# Test output and sessions
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/

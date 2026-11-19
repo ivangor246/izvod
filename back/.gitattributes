@@ -1,0 +1,3 @@
+# Keep SQLx migration checksums and shell scripts stable across checkouts.
+*.sql text eol=lf
+*.sh text eol=lf

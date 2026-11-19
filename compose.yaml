@@ -5,7 +5,7 @@ x-postgres-environment: &postgres-environment
 
 services:
   app:
-    build: .
+    build: ./back
     environment:
       PG_HOST: db
       PG_DB: *postgres-db
@@ -29,8 +29,13 @@ services:
     environment: *postgres-environment
     volumes:
       - postgres-data:/var/lib/postgresql
+      - ./back/postgres/restrict-app-role.sql:/docker-entrypoint-initdb.d/10-restrict-app-role.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -w -X -At
+          -c 'SELECT NOT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user' | grep -qx t
       interval: 5s
       timeout: 3s
       retries: 10

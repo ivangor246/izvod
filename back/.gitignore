@@ -1,0 +1,9 @@
+# Rust build and coverage output
+/target/
+*.rs.bk
+*.profraw
+*.profdata
+
+# Crash dumps
+/core
+/core.[0-9]*

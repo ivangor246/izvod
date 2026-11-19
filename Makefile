@@ -2,7 +2,10 @@
 
 CARGO ?= cargo
 
-.PHONY: help build format format-check lint typecheck test check up down logs migrate test-integration
+# Compose expands the password for these operations without starting containers.
+COMPOSE_MAINTENANCE := POSTGRES_PASSWORD=unused docker compose
+
+.PHONY: help build format format-check lint typecheck test check up down logs migrate restrict-db-role test-integration
 
 help:
 	@printf '%s\n' \
@@ -17,25 +20,26 @@ help:
 		'make down          Stop the Docker Compose stack and keep its data' \
 		'make logs          Show recent Docker Compose logs' \
 		'make migrate       Apply database migrations in Docker Compose' \
+		'make restrict-db-role  Convert the application role on an existing Izvod database' \
 		'make test-integration  Test the application against PostgreSQL in isolated containers'
 
 build:
-	$(CARGO) build --workspace --locked
+	cd back && $(CARGO) build --workspace --locked
 
 format:
-	$(CARGO) fmt --all
+	cd back && $(CARGO) fmt --all
 
 format-check:
-	$(CARGO) fmt --all -- --check
+	cd back && $(CARGO) fmt --all -- --check
 
 lint:
-	$(CARGO) clippy --workspace --all-targets --all-features --locked -- -D warnings
+	cd back && $(CARGO) clippy --workspace --all-targets --all-features --locked -- -D warnings
 
 typecheck:
-	$(CARGO) check --workspace --all-targets --all-features --locked
+	cd back && $(CARGO) check --workspace --all-targets --all-features --locked
 
 test:
-	$(CARGO) test --workspace --all-features --locked
+	cd back && $(CARGO) test --workspace --all-features --locked
 
 check: format-check lint test
 
@@ -43,13 +47,16 @@ up:
 	docker compose up --build --detach --wait
 
 down:
-	docker compose down
+	$(COMPOSE_MAINTENANCE) down
 
 logs:
-	docker compose logs --tail=100
+	$(COMPOSE_MAINTENANCE) logs --tail=100
 
 migrate:
 	docker compose run --build --rm -T app migrate
 
+restrict-db-role:
+	sh back/scripts/restrict-db-role.sh
+
 test-integration:
-	sh scripts/test-runtime.sh
+	sh back/scripts/test-runtime.sh

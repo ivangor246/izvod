@@ -1,9 +1,3 @@
-# Rust build and coverage output
-/target/
-*.rs.bk
-*.profraw
-*.profdata
-
 # Local configuration
 .env
 .env.*
@@ -12,14 +6,14 @@
 /compose.override.yaml
 /compose.override.yml
 
-# Logs and crash dumps
+# Logs
 *.log
-/core
-/core.[0-9]*
 
 # Editors and operating systems
-/.idea/
-/.vscode/
+/target/flycheck*/
+.idea/
+**/.vscode/*
+!/.vscode/settings.json
 *.swp
 *.swo
 *~
