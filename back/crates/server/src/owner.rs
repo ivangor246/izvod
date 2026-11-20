@@ -2,10 +2,7 @@ use std::io::{self, IsTerminal};
 
 use anyhow::{Context, Result, ensure};
 use inquire::Password;
-use izvod_adapters::password;
-
-const MIN_PASSWORD_CHARS: usize = 15;
-const MAX_PASSWORD_CHARS: usize = 128;
+use izvod_application::owner_sessions::password;
 
 pub fn read_password_hash() -> Result<String> {
     let stdin = io::stdin();
@@ -24,8 +21,10 @@ pub fn read_password_hash() -> Result<String> {
     };
 
     ensure!(
-        (MIN_PASSWORD_CHARS..=MAX_PASSWORD_CHARS).contains(&password.chars().count()),
-        "Owner password must have {MIN_PASSWORD_CHARS} to {MAX_PASSWORD_CHARS} characters"
+        password::has_valid_length(&password),
+        "Owner password must have {} to {} characters",
+        password::PASSWORD_LENGTH.start(),
+        password::PASSWORD_LENGTH.end()
     );
     password::hash(&password)
 }

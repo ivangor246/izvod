@@ -1,8 +1,17 @@
+mod owner_sessions;
+
 use std::env;
 
 use anyhow::{Context, Result, bail};
-use sqlx::PgPool;
+use sqlx::migrate::Migrate;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{Connection, PgPool};
+
+const MIGRATIONS_TABLE: &str = "public._izvod_migrations";
+const INITIAL_SCHEMA_BEFORE_SESSIONS: &str =
+    "4359cfccf2d88182afe656c10f8be36e0bceb66f9daa56a4219ea18f626173ec6c2c993676d1f57604d00cf894927d6e";
+const SEPARATE_OWNER_SESSIONS: &str =
+    "b20d6bbd7eedf3129930f6ece0bda05f47f7b91eade3e28c4a42b06a034d22028c50240dc585cd23e0f745c10283f5a7";
 
 #[derive(Clone)]
 pub struct Postgres {
@@ -19,10 +28,46 @@ impl Postgres {
     }
 
     pub async fn migrate(&self) -> Result<()> {
-        // Keep the consolidated baseline separate from the earlier development history.
-        sqlx::migrate!()
-            .dangerous_set_table_name("public._izvod_migrations")
-            .run(&self.pool)
+        let mut migrator = sqlx::migrate!();
+        migrator.dangerous_set_table_name(MIGRATIONS_TABLE);
+        migrator.set_locking(false);
+
+        let mut connection = self
+            .pool
+            .acquire()
+            .await
+            .context("Could not get a migration connection")?;
+        // Closing the connection also releases the advisory lock on failure or cancellation.
+        connection.close_on_drop();
+        connection
+            .lock()
+            .await
+            .context("Could not lock PostgreSQL migrations")?;
+        connection.ensure_migrations_table(MIGRATIONS_TABLE).await?;
+
+        let mut transaction = connection.begin().await?;
+        // Replay the idempotent baseline only for the two known development checksums.
+        let replaced = sqlx::query(
+            "DELETE FROM public._izvod_migrations WHERE success AND (
+                (version = 1 AND checksum = decode($1, 'hex'))
+                OR (version = 2 AND checksum = decode($2, 'hex'))
+             )",
+        )
+        .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
+        .bind(SEPARATE_OWNER_SESSIONS)
+        .execute(&mut *transaction)
+        .await
+        .context("Could not reconcile the initial migration history")?;
+        if replaced.rows_affected() > 0 {
+            migrator
+                .run_to(1, &mut *transaction)
+                .await
+                .context("Could not apply the consolidated initial schema")?;
+        }
+        transaction.commit().await?;
+
+        migrator
+            .run(&mut *connection)
             .await
             .context("Could not apply PostgreSQL migrations")
     }
@@ -32,18 +77,6 @@ impl Postgres {
             .execute(&self.pool)
             .await
             .context("PostgreSQL readiness check failed")?;
-        Ok(())
-    }
-
-    pub async fn set_owner_password(&self, password_hash: &str) -> Result<()> {
-        sqlx::query(
-            "INSERT INTO izvod.owner_credentials (password_hash) VALUES ($1)
-             ON CONFLICT (singleton) DO UPDATE SET password_hash = EXCLUDED.password_hash",
-        )
-        .bind(password_hash)
-        .execute(&self.pool)
-        .await
-        .context("Could not save owner credentials")?;
         Ok(())
     }
 }

@@ -18,6 +18,16 @@ Run `make set-owner-password` to set or replace the owner password. The command 
 input. It also accepts one line from standard input for automation. Passwords must have 15 to 128 characters.
 The command applies migrations and stores a salted Argon2id hash in PostgreSQL.
 
+## Owner sessions
+
+`POST /api/v1/auth/session` accepts a JSON object with a `password` field and sets a secure session cookie on `204`.
+The login returns `401` for invalid credentials and `429` when attempts come in too quickly.
+`GET /api/v1/auth/session` returns `204` for a valid session or `401` otherwise.
+`DELETE /api/v1/auth/session` revokes the current session and clears the cookie.
+
+Sessions last 24 hours and changing the owner password revokes them all. Use HTTPS for the dashboard, or `localhost`
+for local development in browsers that allow secure cookies there.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are
@@ -39,8 +49,8 @@ The server applies embedded SQLx migrations before it starts accepting requests.
 migrations without starting the HTTP server. Group small, related schema changes in one pending file under
 [migrations](../crates/adapters/migrations/). Use a new numbered file for a separate schema change or to extend an
 already released schema. Keep released migrations immutable and use the `izvod` schema for application tables.
-The consolidated initial schema uses `public._izvod_migrations`. Earlier development databases can retain
-`public._sqlx_migrations` as their prior migration history.
+The initial schema uses `public._izvod_migrations`. Startup reconciles the earlier development checksums for
+owner credentials and sessions. Older databases can retain `public._sqlx_migrations` as their prior history.
 
 Compose passes database connection settings to the app as `PG_HOST`, `PG_DB`, `PG_USER`, and `PG_PASS`.
 When starting the server outside Compose, set `IZVOD_BIND_ADDR` to the listen address and port. The app also reads

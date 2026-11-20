@@ -22,14 +22,19 @@ cleanup() {
 }
 
 status() {
+    endpoint=$1
+    shift
     curl --noproxy '*' --silent --show-error --max-time 5 \
-        --output /dev/null --write-out '%{http_code}' "http://$host_address/$1"
+        --output /dev/null --write-out '%{http_code}' "$@" "http://$host_address/$endpoint"
 }
 
 expect_status() {
-    actual=$(status "$1")
-    if [ "$actual" != "$2" ]; then
-        printf 'Expected /%s to return %s, got %s\n' "$1" "$2" "$actual" >&2
+    endpoint=$1
+    expected=$2
+    shift 2
+    actual=$(status "$endpoint" "$@")
+    if [ "$actual" != "$expected" ]; then
+        printf 'Expected /%s to return %s, got %s\n' "$endpoint" "$expected" "$actual" >&2
         exit 1
     fi
 }
@@ -75,6 +80,30 @@ expect_owner_password_setup() {
     printf '%s\n' 'replacement test passphrase' | compose run --rm -T --no-deps app set-owner-password
     database_true "SELECT starts_with(password_hash, '\$argon2id\$') FROM izvod.owner_credentials"
     [ "$(database_query "$hash_query")" != "$initial_hash" ]
+}
+
+open_owner_session() {
+    curl --noproxy '*' --fail --silent --show-error --max-time 5 --dump-header - --output /dev/null \
+        --header 'Content-Type: application/json' --data '{"password":"replacement test passphrase"}' \
+        "http://$host_address/api/v1/auth/session" |
+        sed -n 's/^[Ss]et-[Cc]ookie: \(__Host-izvod_session=[^;]*\);.*/\1/p'
+}
+
+expect_owner_sessions() {
+    endpoint=api/v1/auth/session
+    expect_status "$endpoint" 401
+    cookie=$(open_owner_session)
+    [ -n "$cookie" ]
+    expect_status "$endpoint" 204 --cookie "$cookie"
+    expect_status "$endpoint" 204 --cookie "$cookie" --request DELETE
+    expect_status "$endpoint" 401 --cookie "$cookie"
+
+    sleep 1
+    cookie=$(open_owner_session)
+    [ -n "$cookie" ]
+    expect_status "$endpoint" 204 --cookie "$cookie"
+    printf '%s\n' 'rotated test passphrase' | compose run --rm -T --no-deps app set-owner-password
+    expect_status "$endpoint" 401 --cookie "$cookie"
 }
 
 legacy_database_is_ready() {
@@ -143,6 +172,7 @@ database_true "SELECT to_regnamespace('izvod') IS NOT NULL
     AND EXISTS (SELECT FROM public._izvod_migrations WHERE version = 1 AND success)"
 database_true 'SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole FROM pg_roles WHERE rolname = current_user'
 expect_owner_password_setup
+expect_owner_sessions
 compose run --rm -T --no-deps app migrate
 compose exec -T app sh -ec '
     PGPASSFILE=$(mktemp)

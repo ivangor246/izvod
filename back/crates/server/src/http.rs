@@ -1,3 +1,5 @@
+mod owner_sessions;
+
 use std::time::Duration;
 
 use axum::Router;
@@ -10,7 +12,8 @@ pub fn router(database: Postgres) -> Router {
     Router::new()
         .route("/health", get(|| async { "ok\n" }))
         .route("/ready", get(ready))
-        .with_state(database)
+        .with_state(database.clone())
+        .merge(owner_sessions::router(database))
 }
 
 async fn ready(State(database): State<Postgres>) -> (StatusCode, &'static str) {
