@@ -1,10 +1,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use axum::extract::{DefaultBodyLimit, State};
-use axum::http::header::{CACHE_CONTROL, COOKIE, SET_COOKIE};
-use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use axum::middleware::map_response;
+use axum::extract::{DefaultBodyLimit, Request, State};
+use axum::http::header::{COOKIE, SET_COOKIE};
+use axum::http::{HeaderMap, HeaderName, StatusCode};
+use axum::middleware::{Next, map_response};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -12,6 +12,8 @@ use izvod_adapters::postgres::Postgres;
 use izvod_application::owner_sessions::{OwnerSessions, SESSION_LIFETIME_SECONDS};
 use serde::Deserialize;
 use tokio::sync::Mutex;
+
+use super::no_store;
 
 const SESSION_COOKIE: &str = "__Host-izvod_session";
 const LOGIN_INTERVAL: Duration = Duration::from_secs(1);
@@ -65,10 +67,24 @@ async fn sign_in(
 }
 
 async fn check_session(State(state): State<AuthState>, headers: HeaderMap) -> Result<StatusCode, StatusCode> {
-    if let Some(token) = cookie_token(&headers)
-        && state.sessions.is_active(token).await.map_err(internal_error)?
+    authorize(&state.sessions, &headers).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub(super) async fn require_owner(
+    State(sessions): State<OwnerSessions<Postgres>>,
+    request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    authorize(&sessions, request.headers()).await?;
+    Ok(next.run(request).await)
+}
+
+async fn authorize(sessions: &OwnerSessions<Postgres>, headers: &HeaderMap) -> Result<(), StatusCode> {
+    if let Some(token) = cookie_token(headers)
+        && sessions.is_active(token).await.map_err(internal_error)?
     {
-        return Ok(StatusCode::NO_CONTENT);
+        return Ok(());
     }
     Err(StatusCode::UNAUTHORIZED)
 }
@@ -95,13 +111,6 @@ fn session_cookie(token: &str, max_age: i32) -> [(HeaderName, String); 1] {
         SET_COOKIE,
         format!("{SESSION_COOKIE}={token}; Path=/; Max-Age={max_age}; Secure; HttpOnly; SameSite=Strict"),
     )]
-}
-
-async fn no_store(mut response: Response) -> Response {
-    response
-        .headers_mut()
-        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    response
 }
 
 fn internal_error(error: anyhow::Error) -> StatusCode {

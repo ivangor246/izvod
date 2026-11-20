@@ -10,6 +10,7 @@ publish.workspace = true
 anyhow.workspace = true
 form_urlencoded = "1.2.2"
 izvod-application = { path = "../application" }
+izvod-domain = { path = "../domain" }
 sqlx = { version = "0.9.0", default-features = false, features = [
     "macros",
     "migrate",

@@ -857,6 +857,7 @@ dependencies = [
  "anyhow",
  "form_urlencoded",
  "izvod-application",
+ "izvod-domain",
  "sqlx",
 ]
 
@@ -868,6 +869,7 @@ dependencies = [
  "argon2",
  "getrandom 0.4.3",
  "hex",
+ "izvod-domain",
  "sha2 0.11.1",
  "tokio",
 ]
@@ -885,6 +887,7 @@ dependencies = [
  "inquire",
  "izvod-adapters",
  "izvod-application",
+ "izvod-domain",
  "serde",
  "tokio",
  "tracing",

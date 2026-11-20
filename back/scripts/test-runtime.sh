@@ -89,21 +89,39 @@ open_owner_session() {
         sed -n 's/^[Ss]et-[Cc]ookie: \(__Host-izvod_session=[^;]*\);.*/\1/p'
 }
 
+expect_channels() {
+    expect_status api/v1/channels 401
+    expect_status api/v1/channels 401 --header 'Content-Type: application/json' \
+        --data '{"name":"News","topic":"Science"}'
+    expect_status api/v1/channels 422 --cookie "$1" --header 'Content-Type: application/json' \
+        --data '{"name":" ","topic":"Science"}'
+    expect_status api/v1/channels 201 --cookie "$1" --header 'Content-Type: application/json' \
+        --data '{"name":" News ","topic":" Science "}'
+    expect_status api/v1/channels 200 --cookie "$1"
+    channels=$(curl --noproxy '*' --fail --silent --show-error --max-time 5 \
+        --cookie "$1" "http://$host_address/api/v1/channels")
+    case "$channels" in
+        *'"name":"News","topic":"Science"'*) ;;
+        *) printf 'Expected the created channel in the response.\n' >&2; exit 1 ;;
+    esac
+}
+
 expect_owner_sessions() {
-    endpoint=api/v1/auth/session
-    expect_status "$endpoint" 401
+    auth_endpoint=api/v1/auth/session
+    expect_status "$auth_endpoint" 401
     cookie=$(open_owner_session)
     [ -n "$cookie" ]
-    expect_status "$endpoint" 204 --cookie "$cookie"
-    expect_status "$endpoint" 204 --cookie "$cookie" --request DELETE
-    expect_status "$endpoint" 401 --cookie "$cookie"
+    expect_status "$auth_endpoint" 204 --cookie "$cookie"
+    expect_channels "$cookie"
+    expect_status "$auth_endpoint" 204 --cookie "$cookie" --request DELETE
+    expect_status "$auth_endpoint" 401 --cookie "$cookie"
 
     sleep 1
     cookie=$(open_owner_session)
     [ -n "$cookie" ]
-    expect_status "$endpoint" 204 --cookie "$cookie"
+    expect_status "$auth_endpoint" 204 --cookie "$cookie"
     printf '%s\n' 'rotated test passphrase' | compose run --rm -T --no-deps app set-owner-password
-    expect_status "$endpoint" 401 --cookie "$cookie"
+    expect_status "$auth_endpoint" 401 --cookie "$cookie"
 }
 
 legacy_database_is_ready() {

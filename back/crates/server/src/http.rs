@@ -1,10 +1,13 @@
+mod channels;
 mod owner_sessions;
 
 use std::time::Duration;
 
 use axum::Router;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::header::CACHE_CONTROL;
+use axum::http::{HeaderValue, StatusCode};
+use axum::response::Response;
 use axum::routing::get;
 use izvod_adapters::postgres::Postgres;
 
@@ -13,7 +16,15 @@ pub fn router(database: Postgres) -> Router {
         .route("/health", get(|| async { "ok\n" }))
         .route("/ready", get(ready))
         .with_state(database.clone())
+        .merge(channels::router(database.clone()))
         .merge(owner_sessions::router(database))
+}
+
+async fn no_store(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
 }
 
 async fn ready(State(database): State<Postgres>) -> (StatusCode, &'static str) {

@@ -28,6 +28,13 @@ The login returns `401` for invalid credentials and `429` when attempts come in 
 Sessions last 24 hours and changing the owner password revokes them all. Use HTTPS for the dashboard, or `localhost`
 for local development in browsers that allow secure cookies there.
 
+## Channels
+
+`GET /api/v1/channels` lists channels by ID. `POST /api/v1/channels` creates a channel and returns it
+with `201`. Both endpoints require an owner session. Each channel has an `id`, `name`, and `topic`.
+The create request takes a JSON object with `name` (1–120 characters) and `topic` (1–2,000 characters).
+The server trims surrounding whitespace and returns `422` for invalid settings.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are
@@ -49,8 +56,8 @@ The server applies embedded SQLx migrations before it starts accepting requests.
 migrations without starting the HTTP server. Group small, related schema changes in one pending file under
 [migrations](../crates/adapters/migrations/). Use a new numbered file for a separate schema change or to extend an
 already released schema. Keep released migrations immutable and use the `izvod` schema for application tables.
-The initial schema uses `public._izvod_migrations`. Startup reconciles the earlier development checksums for
-owner credentials and sessions. Older databases can retain `public._sqlx_migrations` as their prior history.
+The initial schema uses `public._izvod_migrations`. Startup reconciles known earlier development checksums.
+Older databases can retain `public._sqlx_migrations` as their prior history.
 
 Compose passes database connection settings to the app as `PG_HOST`, `PG_DB`, `PG_USER`, and `PG_PASS`.
 When starting the server outside Compose, set `IZVOD_BIND_ADDR` to the listen address and port. The app also reads
