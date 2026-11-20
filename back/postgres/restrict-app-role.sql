@@ -24,8 +24,11 @@ FROM pg_roles WHERE rolname = current_user \gset
 
         SELECT format('ALTER SCHEMA izvod OWNER TO %I', :'app_role')
         WHERE to_regnamespace('izvod') IS NOT NULL \gexec
-        SELECT format('ALTER TABLE public._sqlx_migrations OWNER TO %I', :'app_role')
-        WHERE to_regclass('public._sqlx_migrations') IS NOT NULL \gexec
+        SELECT format('ALTER TABLE %I.%I OWNER TO %I', schemaname, tablename, :'app_role')
+        FROM pg_tables
+        WHERE tableowner = :'admin_role'
+          AND (schemaname = 'izvod'
+               OR (schemaname = 'public' AND tablename IN ('_sqlx_migrations', '_izvod_migrations'))) \gexec
 
         RESET SESSION AUTHORIZATION;
         DROP ROLE :"setup_role";

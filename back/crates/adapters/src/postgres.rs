@@ -19,9 +19,9 @@ impl Postgres {
     }
 
     pub async fn migrate(&self) -> Result<()> {
-        // PostgreSQL prefers a schema named after the login once that schema exists.
+        // Keep the consolidated baseline separate from the earlier development history.
         sqlx::migrate!()
-            .dangerous_set_table_name("public._sqlx_migrations")
+            .dangerous_set_table_name("public._izvod_migrations")
             .run(&self.pool)
             .await
             .context("Could not apply PostgreSQL migrations")
@@ -32,6 +32,18 @@ impl Postgres {
             .execute(&self.pool)
             .await
             .context("PostgreSQL readiness check failed")?;
+        Ok(())
+    }
+
+    pub async fn set_owner_password(&self, password_hash: &str) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO izvod.owner_credentials (password_hash) VALUES ($1)
+             ON CONFLICT (singleton) DO UPDATE SET password_hash = EXCLUDED.password_hash",
+        )
+        .bind(password_hash)
+        .execute(&self.pool)
+        .await
+        .context("Could not save owner credentials")?;
         Ok(())
     }
 }

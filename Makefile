@@ -5,7 +5,8 @@ CARGO ?= cargo
 # Compose expands the password for these operations without starting containers.
 COMPOSE_MAINTENANCE := POSTGRES_PASSWORD=unused docker compose
 
-.PHONY: help build format format-check lint typecheck test check up down logs migrate restrict-db-role test-integration
+.PHONY: help build format format-check lint typecheck test check up down logs migrate \
+	set-owner-password restrict-db-role test-integration
 
 help:
 	@printf '%s\n' \
@@ -20,6 +21,7 @@ help:
 		'make down          Stop the Docker Compose stack and keep its data' \
 		'make logs          Show recent Docker Compose logs' \
 		'make migrate       Apply database migrations in Docker Compose' \
+		'make set-owner-password  Set or replace the owner password' \
 		'make restrict-db-role  Convert the application role on an existing Izvod database' \
 		'make test-integration  Test the application against PostgreSQL in isolated containers'
 
@@ -54,6 +56,9 @@ logs:
 
 migrate:
 	docker compose run --build --rm -T app migrate
+
+set-owner-password:
+	docker compose run --build --rm app set-owner-password
 
 restrict-db-role:
 	sh back/scripts/restrict-db-role.sh

@@ -12,6 +12,12 @@ database outage, graceful shutdown during startup, and database role upgrades. I
 On pushes to `main`, [backend CI](../../.github/workflows/backend.yml) checks line length and runs `make check`,
 `make build`, and `make test-integration`.
 
+## Owner password
+
+Run `make set-owner-password` to set or replace the owner password. The command prompts twice without echoing the
+input. It also accepts one line from standard input for automation. Passwords must have 15 to 128 characters.
+The command applies migrations and stores a salted Argon2id hash in PostgreSQL.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are
@@ -30,8 +36,11 @@ the host port. Inside the app container, the HTTP port is fixed. Set `RUST_LOG` 
 and `503` when it does not.
 
 The server applies embedded SQLx migrations before it starts accepting requests. Use `make migrate` to run the same
-migrations without starting the HTTP server. Add numbered SQL files under [migrations](../crates/adapters/migrations/),
-use the `izvod` schema for application tables, and preserve migrations that have already been applied.
+migrations without starting the HTTP server. Group small, related schema changes in one pending file under
+[migrations](../crates/adapters/migrations/). Use a new numbered file for a separate schema change or to extend an
+already released schema. Keep released migrations immutable and use the `izvod` schema for application tables.
+The consolidated initial schema uses `public._izvod_migrations`. Earlier development databases can retain
+`public._sqlx_migrations` as their prior migration history.
 
 Compose passes database connection settings to the app as `PG_HOST`, `PG_DB`, `PG_USER`, and `PG_PASS`.
 When starting the server outside Compose, set `IZVOD_BIND_ADDR` to the listen address and port. The app also reads

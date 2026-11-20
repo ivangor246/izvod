@@ -60,6 +60,23 @@ database_true() {
     [ "$(database_query "$1")" = t ]
 }
 
+expect_owner_password_setup() {
+    hash_query='SELECT password_hash FROM izvod.owner_credentials'
+    printf '%s\n' 'initial test passphrase' | compose run --rm -T --no-deps app set-owner-password
+    database_true "SELECT starts_with(password_hash, '\$argon2id\$') FROM izvod.owner_credentials"
+    initial_hash=$(database_query "$hash_query")
+
+    if printf '%s\n' 'too short' | compose run --rm -T --no-deps app set-owner-password; then
+        printf 'Expected the owner password command to reject a short password.\n' >&2
+        exit 1
+    fi
+    [ "$(database_query "$hash_query")" = "$initial_hash" ]
+
+    printf '%s\n' 'replacement test passphrase' | compose run --rm -T --no-deps app set-owner-password
+    database_true "SELECT starts_with(password_hash, '\$argon2id\$') FROM izvod.owner_credentials"
+    [ "$(database_query "$hash_query")" != "$initial_hash" ]
+}
+
 legacy_database_is_ready() {
     compose exec -T db pg_isready -q -h 127.0.0.1 -U izvod -d izvod &&
         database_true 'SELECT rolsuper FROM pg_roles WHERE rolname = current_user'
@@ -70,11 +87,14 @@ expect_legacy_role_upgrade() {
     export COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME-legacy"
     compose --file "$project_root/back/scripts/fixtures/legacy-postgres.yaml" up --detach db
     wait_for 'The legacy database did not start with a superuser.' legacy_database_is_ready
+    database_query 'CREATE SCHEMA izvod'
     compose run --build --rm -T --no-deps app migrate
+    printf '%s\n' 'legacy test passphrase' | compose run --rm -T --no-deps app set-owner-password
 
     make -C "$project_root" restrict-db-role
     database_true 'SELECT NOT rolsuper FROM pg_roles WHERE rolname = current_user'
-    database_true 'SELECT EXISTS (SELECT FROM public._sqlx_migrations WHERE version = 1 AND success)'
+    database_true 'SELECT EXISTS (SELECT FROM public._izvod_migrations WHERE version = 1 AND success)'
+    database_true "SELECT starts_with(password_hash, '\$argon2id\$') FROM izvod.owner_credentials"
     compose run --rm -T --no-deps app migrate
 }
 
@@ -89,14 +109,14 @@ expect_clean_stop() {
 
 expect_clean_stop_during_migration() {
     compose exec -T -e PGAPPNAME=izvod_test_migration_lock db psql -w -X -U izvod -d izvod -v ON_ERROR_STOP=1 \
-        -c 'BEGIN; LOCK TABLE public._sqlx_migrations IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(60);' \
+        -c 'BEGIN; LOCK TABLE public._izvod_migrations IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(60);' \
         >/dev/null 2>&1 &
     lock_client=$!
 
     wait_for 'The test could not lock the migrations table.' database_true \
         "SELECT EXISTS (SELECT FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
          WHERE a.application_name = 'izvod_test_migration_lock' AND l.granted
-         AND l.relation = 'public._sqlx_migrations'::regclass AND l.mode = 'AccessExclusiveLock')"
+         AND l.relation = 'public._izvod_migrations'::regclass AND l.mode = 'AccessExclusiveLock')"
     compose start app
     wait_for 'The server did not wait for the migration lock.' database_true \
         "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE application_name = 'izvod' AND wait_event_type = 'Lock')"
@@ -120,8 +140,9 @@ expect_status health 200
 expect_status ready 200
 
 database_true "SELECT to_regnamespace('izvod') IS NOT NULL
-    AND EXISTS (SELECT FROM public._sqlx_migrations WHERE version = 1 AND success)"
+    AND EXISTS (SELECT FROM public._izvod_migrations WHERE version = 1 AND success)"
 database_true 'SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole FROM pg_roles WHERE rolname = current_user'
+expect_owner_password_setup
 compose run --rm -T --no-deps app migrate
 compose exec -T app sh -ec '
     PGPASSFILE=$(mktemp)

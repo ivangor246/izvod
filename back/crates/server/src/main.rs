@@ -1,4 +1,5 @@
 mod http;
+mod owner;
 mod shutdown;
 
 use std::env;
@@ -10,6 +11,12 @@ use izvod_adapters::postgres::Postgres;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::filter::LevelFilter;
+
+enum Command {
+    Serve(SocketAddr),
+    Migrate,
+    SetOwnerPassword { password_hash: String },
+}
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -31,10 +38,13 @@ async fn main() -> ExitCode {
 
 async fn run() -> Result<()> {
     let mut args = env::args_os().skip(1);
-    let address = match (args.next().as_deref(), args.next()) {
-        (None, None) => Some(bind_address()?),
-        (Some(command), None) if command == "migrate" => None,
-        _ => bail!("Usage: izvod-server [migrate]"),
+    let command = match (args.next().as_deref(), args.next()) {
+        (None, None) => Command::Serve(bind_address()?),
+        (Some(command), None) if command == "migrate" => Command::Migrate,
+        (Some(command), None) if command == "set-owner-password" => Command::SetOwnerPassword {
+            password_hash: owner::read_password_hash()?,
+        },
+        _ => bail!("Usage: izvod-server [migrate | set-owner-password]"),
     };
 
     let mut shutdown = Box::pin(shutdown::signal().context("Could not install shutdown handlers")?);
@@ -44,15 +54,22 @@ async fn run() -> Result<()> {
         database = initialize_database() => database?,
     };
 
-    if let Some(address) = address {
-        let listener = TcpListener::bind(address)
-            .await
-            .with_context(|| format!("Could not bind HTTP listener to {address}"))?;
-        tracing::info!(address = %listener.local_addr()?, "HTTP server listening");
-        axum::serve(listener, http::router(database))
-            .with_graceful_shutdown(shutdown)
-            .await
-            .context("HTTP server failed")?;
+    match command {
+        Command::Serve(address) => {
+            let listener = TcpListener::bind(address)
+                .await
+                .with_context(|| format!("Could not bind HTTP listener to {address}"))?;
+            tracing::info!(address = %listener.local_addr()?, "HTTP server listening");
+            axum::serve(listener, http::router(database))
+                .with_graceful_shutdown(shutdown)
+                .await
+                .context("HTTP server failed")?;
+        }
+        Command::Migrate => {}
+        Command::SetOwnerPassword { password_hash } => {
+            database.set_owner_password(&password_hash).await?;
+            tracing::info!("Owner password saved");
+        }
     }
 
     Ok(())
