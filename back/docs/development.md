@@ -38,6 +38,11 @@ Each channel has an `id`, `name`, and `topic`. Create and update requests take a
 (1–120 characters) and `topic` (1–2,000 characters).
 The server trims surrounding whitespace. Invalid settings, including NUL characters, return `422`.
 
+`GET /api/v1/channels/{id}/publication-settings` returns the post settings. `PUT` on that path replaces them.
+Both requests require an owner session and return `404` for a missing channel. The JSON fields are `language`
+(1–80 characters), `style` (1–2,000 characters), and `max_characters` (an integer from 1 to 4,096).
+New and existing channels start with `English`, `Clear and concise`, and `1500`.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

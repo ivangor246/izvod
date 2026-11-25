@@ -1,3 +1,5 @@
+mod publication;
+
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
@@ -47,6 +49,10 @@ pub(super) fn router(database: Postgres) -> Router {
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
         .route("/api/v1/channels/{id}", get(fetch).put(update))
+        .route(
+            "/api/v1/channels/{id}/publication-settings",
+            get(publication::fetch).put(publication::update),
+        )
         .route_layer(from_fn_with_state(sessions, require_owner))
         .layer(DefaultBodyLimit::max(32 * 1024))
         .layer(map_response(no_store))

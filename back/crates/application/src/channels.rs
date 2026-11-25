@@ -2,6 +2,7 @@ use std::future::Future;
 
 use anyhow::Result;
 use izvod_domain::channels::{Channel, ChannelSettings};
+use izvod_domain::publication_settings::PublicationSettings;
 
 pub trait ChannelStore {
     fn insert_channel(&self, settings: ChannelSettings) -> impl Future<Output = Result<Channel>> + Send;
@@ -12,4 +13,10 @@ pub trait ChannelStore {
         id: i32,
         settings: ChannelSettings,
     ) -> impl Future<Output = Result<Option<Channel>>> + Send;
+    fn publication_settings(&self, id: i32) -> impl Future<Output = Result<Option<PublicationSettings>>> + Send;
+    fn update_publication_settings(
+        &self,
+        id: i32,
+        settings: PublicationSettings,
+    ) -> impl Future<Output = Result<Option<PublicationSettings>>> + Send;
 }

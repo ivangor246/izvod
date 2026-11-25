@@ -13,6 +13,8 @@ const INITIAL_SCHEMA_BEFORE_SESSIONS: &str =
     "4359cfccf2d88182afe656c10f8be36e0bceb66f9daa56a4219ea18f626173ec6c2c993676d1f57604d00cf894927d6e";
 const INITIAL_SCHEMA_BEFORE_CHANNELS: &str =
     "a3d05135c2a0010b7d35dda0b79b33b0b094b2b7a906840be88d199207b5094d1b6fb78bcfd69ba8c7eaf540ab1926c7";
+const INITIAL_SCHEMA_BEFORE_PUBLICATION_SETTINGS: &str =
+    "520fd08c832c6b7f58c7e65678ec3f5e8a0c5a842931dde35df3e849a590f4bc557d2a33269bf256e61c799bee90b34d";
 const SEPARATE_OWNER_SESSIONS: &str =
     "b20d6bbd7eedf3129930f6ece0bda05f47f7b91eade3e28c4a42b06a034d22028c50240dc585cd23e0f745c10283f5a7";
 
@@ -52,12 +54,13 @@ impl Postgres {
         // Replay the idempotent baseline only for known development checksums.
         let replaced = sqlx::query(
             "DELETE FROM public._izvod_migrations WHERE success AND (
-                (version = 1 AND checksum IN (decode($1, 'hex'), decode($2, 'hex')))
-                OR (version = 2 AND checksum = decode($3, 'hex'))
+                (version = 1 AND checksum IN (decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex')))
+                OR (version = 2 AND checksum = decode($4, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
         .bind(INITIAL_SCHEMA_BEFORE_CHANNELS)
+        .bind(INITIAL_SCHEMA_BEFORE_PUBLICATION_SETTINGS)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

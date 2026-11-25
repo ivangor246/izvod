@@ -131,6 +131,22 @@ assert request("GET", channels_url, 200) == [first, second], "Expected both crea
 
 channel_url = f"{channels_url}/{first['id']}"
 missing_url = f"{channels_url}/{second['id'] + 1}"
+settings_url = f"{channel_url}/publication-settings"
+missing_settings_url = f"{missing_url}/publication-settings"
+default_settings = {"language": "English", "style": "Clear and concise", "max_characters": 1500}
+settings = {"language": " Russian ", "style": " Short and factual ", "max_characters": 4096}
+saved_settings = {"language": "Russian", "style": "Short and factual", "max_characters": 4096}
+
+request("GET", settings_url, 401, authenticated=False)
+request("PUT", settings_url, 401, settings, authenticated=False)
+request("GET", missing_settings_url, 404)
+request("PUT", missing_settings_url, 404, settings)
+assert request("GET", settings_url, 200) == default_settings
+request("PUT", settings_url, 422, {**settings, "max_characters": 4097})
+assert request("GET", settings_url, 200) == default_settings
+assert request("PUT", settings_url, 200, settings) == saved_settings
+assert request("GET", f"{channels_url}/{second['id']}/publication-settings", 200) == default_settings
+
 changes = {"name": " Research ", "topic": " Astronomy "}
 updated = {"id": first["id"], "name": "Research", "topic": "Astronomy"}
 
@@ -143,6 +159,7 @@ assert request("GET", channel_url, 200) == first, "Expected original settings af
 assert request("PUT", channel_url, 200, changes) == updated
 assert request("GET", channel_url, 200) == updated
 assert request("GET", channels_url, 200) == [updated, second], "Expected only the selected channel to change"
+assert request("GET", settings_url, 200) == saved_settings
 PY
 }
 
@@ -162,6 +179,21 @@ expect_owner_sessions() {
     expect_status "$auth_endpoint" 204 --cookie "$cookie"
     printf '%s\n' 'rotated test passphrase' | compose run --rm -T --no-deps app set-owner-password
     expect_status "$auth_endpoint" 401 --cookie "$cookie"
+}
+
+expect_publication_settings_upgrade() {
+    channels_query='SELECT id, name, topic FROM izvod.channels ORDER BY id'
+    previous_channels=$(database_query "$channels_query")
+    # Restore the initial schema recorded by Izvod commit 0d914c0 in this test database.
+    database_query "ALTER TABLE izvod.channels
+        DROP COLUMN post_language, DROP COLUMN post_style, DROP COLUMN post_max_characters;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '520fd08c832c6b7f58c7e65678ec3f5e8a0c5a842931dde35df3e849a590f4bc557d2a33269bf256e61c799bee90b34d',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    [ "$(database_query "$channels_query")" = "$previous_channels" ]
+    database_true "SELECT bool_and(post_language = 'English' AND post_style = 'Clear and concise'
+        AND post_max_characters = 1500) FROM izvod.channels"
 }
 
 legacy_database_is_ready() {
@@ -243,7 +275,7 @@ database_true "SELECT to_regnamespace('izvod') IS NOT NULL
 database_true 'SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole FROM pg_roles WHERE rolname = current_user'
 expect_owner_password_setup
 expect_owner_sessions
-compose run --rm -T --no-deps app migrate
+expect_publication_settings_upgrade
 compose exec -T app sh -ec '
     PGPASSFILE=$(mktemp)
     export PGPASSFILE
