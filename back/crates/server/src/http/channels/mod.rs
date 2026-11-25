@@ -1,3 +1,4 @@
+mod evidence;
 mod publication;
 
 use axum::extract::{DefaultBodyLimit, Path, State};
@@ -49,6 +50,10 @@ pub(super) fn router(database: Postgres) -> Router {
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
         .route("/api/v1/channels/{id}", get(fetch).put(update))
+        .route(
+            "/api/v1/channels/{id}/evidence-policy",
+            get(evidence::fetch).put(evidence::update),
+        )
         .route(
             "/api/v1/channels/{id}/publication-settings",
             get(publication::fetch).put(publication::update),

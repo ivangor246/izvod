@@ -1,6 +1,7 @@
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use izvod_application::channels::ChannelStore;
 use izvod_domain::channels::{Channel, ChannelSettings};
+use izvod_domain::evidence::{EvidencePolicy, EvidenceScore};
 use izvod_domain::publication_settings::{PostFormat, PublicationSettings};
 
 use super::Postgres;
@@ -8,6 +9,44 @@ use super::Postgres;
 type ChannelRow = (i32, String, String);
 
 impl ChannelStore for Postgres {
+    async fn evidence_policy(&self, id: i32) -> Result<Option<EvidencePolicy>> {
+        let row = sqlx::query_as::<_, (String, Option<i16>)>(
+            "SELECT evidence_mode, minimum_evidence_score FROM izvod.channels WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .context("Could not load evidence policy")?;
+        row.map(|(mode, score)| match (mode.as_str(), score) {
+            ("primary_or_corroborated", None) => Ok(EvidencePolicy::PrimaryOrCorroborated),
+            ("two_independent_sources", None) => Ok(EvidencePolicy::TwoIndependentSources),
+            ("minimum_score", Some(value)) => {
+                let score = u8::try_from(value).ok().and_then(EvidenceScore::from_percent);
+                score.map(EvidencePolicy::MinimumScore).context("Invalid stored evidence score")
+            }
+            _ => bail!("Invalid stored evidence policy"),
+        })
+        .transpose()
+    }
+
+    async fn update_evidence_policy(&self, id: i32, policy: EvidencePolicy) -> Result<Option<EvidencePolicy>> {
+        let (mode, score) = match policy {
+            EvidencePolicy::PrimaryOrCorroborated => ("primary_or_corroborated", None),
+            EvidencePolicy::TwoIndependentSources => ("two_independent_sources", None),
+            EvidencePolicy::MinimumScore(score) => ("minimum_score", Some(i16::from(score.percent()))),
+        };
+        let result = sqlx::query(
+            "UPDATE izvod.channels SET evidence_mode = $2, minimum_evidence_score = $3 WHERE id = $1",
+        )
+        .bind(id)
+        .bind(mode)
+        .bind(score)
+        .execute(&self.pool)
+        .await
+        .context("Could not update evidence policy")?;
+        Ok((result.rows_affected() == 1).then_some(policy))
+    }
+
     async fn insert_channel(&self, settings: ChannelSettings) -> Result<Channel> {
         let id = sqlx::query_scalar("INSERT INTO izvod.channels (name, topic) VALUES ($1, $2) RETURNING id")
             .bind(settings.name())

@@ -46,6 +46,16 @@ The response also includes `auto_publish`, a boolean that defaults to `false` (o
 Send `true` to opt the channel into automatic publishing or `false` to require review.
 Omitting `auto_publish` or sending `null` preserves the channel's current choice. This endpoint only saves settings.
 
+`GET /api/v1/channels/{id}/evidence-policy` returns the channel's evidence policy. `PUT` on the same path replaces
+the policy and returns it. Both require an owner session and return `404` for a missing channel.
+The request and response share the following JSON format.
+
+- `{"mode":"primary_or_corroborated"}` (default for new and existing channels)
+- `{"mode":"two_independent_sources"}`
+- `{"mode":"minimum_score","percent":80}` (integer from 0 to 100)
+
+Invalid policies return `422`. Updating the policy preserves the channel's publication preferences.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

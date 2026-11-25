@@ -2,6 +2,10 @@
 pub struct EvidenceScore(u8);
 
 impl EvidenceScore {
+    pub fn percent(self) -> u8 {
+        self.0
+    }
+
     pub fn from_percent(percent: u8) -> Option<Self> {
         (percent <= 100).then_some(Self(percent))
     }

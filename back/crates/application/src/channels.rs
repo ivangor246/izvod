@@ -2,9 +2,16 @@ use std::future::Future;
 
 use anyhow::Result;
 use izvod_domain::channels::{Channel, ChannelSettings};
+use izvod_domain::evidence::EvidencePolicy;
 use izvod_domain::publication_settings::{PostFormat, PublicationSettings};
 
 pub trait ChannelStore {
+    fn evidence_policy(&self, id: i32) -> impl Future<Output = Result<Option<EvidencePolicy>>> + Send;
+    fn update_evidence_policy(
+        &self,
+        id: i32,
+        policy: EvidencePolicy,
+    ) -> impl Future<Output = Result<Option<EvidencePolicy>>> + Send;
     fn insert_channel(&self, settings: ChannelSettings) -> impl Future<Output = Result<Channel>> + Send;
     fn list_channels(&self) -> impl Future<Output = Result<Vec<Channel>>> + Send;
     fn find_channel(&self, id: i32) -> impl Future<Output = Result<Option<Channel>>> + Send;

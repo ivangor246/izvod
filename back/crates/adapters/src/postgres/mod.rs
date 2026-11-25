@@ -17,6 +17,8 @@ const INITIAL_SCHEMA_BEFORE_PUBLICATION_SETTINGS: &str =
     "520fd08c832c6b7f58c7e65678ec3f5e8a0c5a842931dde35df3e849a590f4bc557d2a33269bf256e61c799bee90b34d";
 const INITIAL_SCHEMA_BEFORE_AUTO_PUBLISH: &str =
     "09d73af4029449b0c30f62f44fcc9698bde0fc1b1688ffb78e627478414348a8fd16e913f386d22ae9ea5611bbb113a5";
+const INITIAL_SCHEMA_BEFORE_EVIDENCE_POLICY: &str =
+    "4e625f2c4514be97f0e52caa0bcf728f2f60aa9b4dc4d6c66d9f3ebb54f1ed9912a96c1e763dc2188983cc47fcd7d052";
 const SEPARATE_OWNER_SESSIONS: &str =
     "b20d6bbd7eedf3129930f6ece0bda05f47f7b91eade3e28c4a42b06a034d22028c50240dc585cd23e0f745c10283f5a7";
 
@@ -57,14 +59,15 @@ impl Postgres {
         let replaced = sqlx::query(
             "DELETE FROM public._izvod_migrations WHERE success AND (
                 (version = 1 AND checksum IN (
-                    decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'), decode($4, 'hex')))
-                OR (version = 2 AND checksum = decode($5, 'hex'))
+                    decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'), decode($4, 'hex'), decode($5, 'hex')))
+                OR (version = 2 AND checksum = decode($6, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
         .bind(INITIAL_SCHEMA_BEFORE_CHANNELS)
         .bind(INITIAL_SCHEMA_BEFORE_PUBLICATION_SETTINGS)
         .bind(INITIAL_SCHEMA_BEFORE_AUTO_PUBLISH)
+        .bind(INITIAL_SCHEMA_BEFORE_EVIDENCE_POLICY)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

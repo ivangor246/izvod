@@ -167,6 +167,24 @@ assert request("PUT", channel_url, 200, changes) == updated
 assert request("GET", channel_url, 200) == updated
 assert request("GET", channels_url, 200) == [updated, second], "Expected only the selected channel to change"
 assert request("GET", settings_url, 200) == saved_settings
+
+policy_url = f"{channel_url}/evidence-policy"
+default_policy = {"mode": "primary_or_corroborated"}
+strict_policy = {"mode": "two_independent_sources"}
+score_policy = {"mode": "minimum_score", "percent": 80}
+request("GET", policy_url, 401, authenticated=False)
+request("PUT", policy_url, 401, score_policy, authenticated=False)
+request("GET", f"{missing_url}/evidence-policy", 404)
+request("PUT", f"{missing_url}/evidence-policy", 404, strict_policy)
+assert request("GET", policy_url, 200) == default_policy
+for policy in [score_policy, strict_policy, default_policy, score_policy]:
+    assert request("PUT", policy_url, 200, policy) == policy
+    assert request("GET", policy_url, 200) == policy
+request("PUT", policy_url, 422, {"mode": "minimum_score", "percent": 101})
+assert request("GET", f"{channels_url}/{second['id']}/evidence-policy", 200) == default_policy
+assert request("GET", settings_url, 200) == saved_settings
+assert request("PUT", settings_url, 200, automatic) == automatic
+assert request("GET", policy_url, 200) == score_policy
 PY
 }
 
@@ -189,10 +207,23 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    preferences_query='SELECT id, post_language, post_style, post_max_characters, auto_publish FROM izvod.channels'
+    previous_preferences=$(database_query "$preferences_query ORDER BY id")
+    # Restore the schema from 78d8376, including channels with automatic publishing enabled.
+    database_query "ALTER TABLE izvod.channels DROP COLUMN minimum_evidence_score, DROP COLUMN evidence_mode;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '4e625f2c4514be97f0e52caa0bcf728f2f60aa9b4dc4d6c66d9f3ebb54f1ed9912a96c1e763dc2188983cc47fcd7d052',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    [ "$(database_query "$preferences_query ORDER BY id")" = "$previous_preferences" ]
+    database_true "SELECT bool_and(evidence_mode = 'primary_or_corroborated'
+        AND minimum_evidence_score IS NULL) FROM izvod.channels"
+
     format_query='SELECT id, post_language, post_style, post_max_characters FROM izvod.channels ORDER BY id'
     previous_formats=$(database_query "$format_query")
     # Restore the schema from c5531be and verify that existing channels retain their post formats.
-    database_query "ALTER TABLE izvod.channels DROP COLUMN auto_publish;
+    database_query "ALTER TABLE izvod.channels DROP COLUMN auto_publish,
+        DROP COLUMN minimum_evidence_score, DROP COLUMN evidence_mode;
         UPDATE public._izvod_migrations SET checksum = decode(
             '09d73af4029449b0c30f62f44fcc9698bde0fc1b1688ffb78e627478414348a8fd16e913f386d22ae9ea5611bbb113a5',
             'hex') WHERE version = 1 AND success"
@@ -204,7 +235,8 @@ expect_publication_settings_upgrade() {
     previous_channels=$(database_query "$channels_query")
     # Restore the initial schema recorded by Izvod commit 0d914c0 in this test database.
     database_query "ALTER TABLE izvod.channels
-        DROP COLUMN post_language, DROP COLUMN post_style, DROP COLUMN post_max_characters, DROP COLUMN auto_publish;
+        DROP COLUMN post_language, DROP COLUMN post_style, DROP COLUMN post_max_characters, DROP COLUMN auto_publish,
+        DROP COLUMN minimum_evidence_score, DROP COLUMN evidence_mode;
         UPDATE public._izvod_migrations SET checksum = decode(
             '520fd08c832c6b7f58c7e65678ec3f5e8a0c5a842931dde35df3e849a590f4bc557d2a33269bf256e61c799bee90b34d',
             'hex') WHERE version = 1 AND success"
