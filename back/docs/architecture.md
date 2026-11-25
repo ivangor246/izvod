@@ -34,6 +34,10 @@ a minimum score from the model. A configured authoritative source can satisfy th
 contradictions always require owner review. Store supporting sources and assessment reasons with each draft. Take
 citation links from the collected evidence.
 
+Corroboration requires two known, distinct reporting origins. Syndicated copies share the original report's origin.
+Score thresholds use whole percentages from 0 to 100, inclusive. Meeting a score threshold requires a model score
+and at least one supporting source.
+
 Owner review is the default. Approval applies to a specific draft version. Each channel can opt into automatic
 publishing for drafts that meet its evidence policy. Collection runs on its own interval. Scheduled delivery uses
 weekday and time slots in the channel's time zone, with at most one post per slot. Missed slots are skipped.

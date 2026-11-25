@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::evidence::{DraftEvidence, EvidencePolicy};
+
 const MAX_LANGUAGE_LENGTH: usize = 80;
 const MAX_STYLE_LENGTH: usize = 2_000;
 const MAX_POST_LENGTH: i32 = 4_096;
@@ -8,6 +10,12 @@ const MAX_POST_LENGTH: i32 = 4_096;
 pub struct PublicationSettings {
     pub format: PostFormat,
     pub auto_publish: bool,
+}
+
+impl PublicationSettings {
+    pub fn permits_automatic_publication(&self, policy: EvidencePolicy, evidence: &DraftEvidence<'_>) -> bool {
+        self.auto_publish && policy.accepts(evidence)
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -79,7 +87,30 @@ impl std::error::Error for InvalidPublicationSettings {}
 
 #[cfg(test)]
 mod tests {
-    use super::{InvalidPublicationSettings, MAX_LANGUAGE_LENGTH, MAX_POST_LENGTH, PostFormat};
+    use super::*;
+    use crate::evidence::SupportingSource;
+
+    #[test]
+    fn automatic_publication_requires_both_channel_opt_in_and_accepted_evidence() {
+        let mut settings = PublicationSettings {
+            format: PostFormat::new("English", "Concise", 500).unwrap(),
+            auto_publish: false,
+        };
+        let sources = [SupportingSource {
+            origin_id: Some(1),
+            is_primary: true,
+            is_authoritative_for_channel: false,
+        }];
+        let evidence = DraftEvidence {
+            supporting_sources: &sources,
+            has_material_contradiction: false,
+            model_score: None,
+        };
+        assert!(!settings.permits_automatic_publication(EvidencePolicy::default(), &evidence));
+        settings.auto_publish = true;
+        assert!(settings.permits_automatic_publication(EvidencePolicy::default(), &evidence));
+        assert!(!settings.permits_automatic_publication(EvidencePolicy::TwoIndependentSources, &evidence));
+    }
 
     #[test]
     fn validates_trimmed_settings_and_post_length() {
