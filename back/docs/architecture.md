@@ -16,6 +16,12 @@ Brave Search is the first search adapter. The `genai` adapter connects to OpenAI
 Yandex AI Studio, and Ollama. The owner chooses the model in the dashboard. The Telegram adapter delivers a single text
 post with source links.
 
+## Rust module layout
+
+Keep a single-file module in `name.rs`. When it gains a child module in a separate file, move `name.rs` to
+`name/mod.rs` and keep the child modules in that directory. For example, `http/channels/mod.rs` declares
+`publication`, which lives in `http/channels/publication.rs`.
+
 ## Editorial workflow
 
 Collect and normalize RSS entries and web results, remove exact duplicates, and assess relevance, timeliness, and
