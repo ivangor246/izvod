@@ -22,4 +22,5 @@ ALTER TABLE izvod.channels
     ADD COLUMN IF NOT EXISTS post_style text NOT NULL DEFAULT 'Clear and concise'
         CHECK (char_length(post_style) BETWEEN 1 AND 2000),
     ADD COLUMN IF NOT EXISTS post_max_characters integer NOT NULL DEFAULT 1500
-        CHECK (post_max_characters BETWEEN 1 AND 4096);
+        CHECK (post_max_characters BETWEEN 1 AND 4096),
+    ADD COLUMN IF NOT EXISTS auto_publish boolean NOT NULL DEFAULT false;

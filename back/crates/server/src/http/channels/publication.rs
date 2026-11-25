@@ -3,7 +3,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use izvod_adapters::postgres::Postgres;
 use izvod_application::channels::ChannelStore;
-use izvod_domain::publication_settings::PublicationSettings;
+use izvod_domain::publication_settings::{PostFormat, PublicationSettings};
 use serde::{Deserialize, Serialize};
 
 use super::internal_error;
@@ -15,15 +15,17 @@ pub(super) enum PublicationSettingsBody {
         language: String,
         style: String,
         max_characters: i32,
+        auto_publish: Option<bool>,
     },
 }
 
 impl From<PublicationSettings> for PublicationSettingsBody {
     fn from(settings: PublicationSettings) -> Self {
         Self::Object {
-            language: settings.language().to_owned(),
-            style: settings.style().to_owned(),
-            max_characters: settings.max_characters(),
+            language: settings.format.language().to_owned(),
+            style: settings.format.style().to_owned(),
+            max_characters: settings.format.max_characters(),
+            auto_publish: Some(settings.auto_publish),
         }
     }
 }
@@ -47,12 +49,13 @@ pub(super) async fn update(
         language,
         style,
         max_characters,
+        auto_publish,
     }): Json<PublicationSettingsBody>,
 ) -> Result<Json<PublicationSettingsBody>, (StatusCode, String)> {
-    let settings = PublicationSettings::new(&language, &style, max_characters)
+    let format = PostFormat::new(&language, &style, max_characters)
         .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
     let saved = database
-        .update_publication_settings(id, settings)
+        .update_publication_settings(id, format, auto_publish)
         .await
         .map_err(|error| (internal_error(error), String::new()))?
         .ok_or((StatusCode::NOT_FOUND, String::new()))?;

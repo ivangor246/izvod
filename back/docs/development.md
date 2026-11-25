@@ -42,6 +42,9 @@ The server trims surrounding whitespace. Invalid settings, including NUL charact
 Both requests require an owner session and return `404` for a missing channel. The JSON fields are `language`
 (1–80 characters), `style` (1–2,000 characters), and `max_characters` (an integer from 1 to 4,096).
 New and existing channels start with `English`, `Clear and concise`, and `1500`.
+The response also includes `auto_publish`, a boolean that defaults to `false` (owner review).
+Send `true` to opt the channel into automatic publishing or `false` to require review.
+Omitting `auto_publish` or sending `null` preserves the channel's current choice. This endpoint only saves settings.
 
 ## Runtime and migrations
 

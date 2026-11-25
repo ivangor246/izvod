@@ -6,12 +6,18 @@ const MAX_POST_LENGTH: i32 = 4_096;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct PublicationSettings {
+    pub format: PostFormat,
+    pub auto_publish: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct PostFormat {
     language: String,
     style: String,
     max_characters: i32,
 }
 
-impl PublicationSettings {
+impl PostFormat {
     pub fn new(language: &str, style: &str, max_characters: i32) -> Result<Self, InvalidPublicationSettings> {
         let language = language.trim();
         let style = style.trim();
@@ -73,21 +79,21 @@ impl std::error::Error for InvalidPublicationSettings {}
 
 #[cfg(test)]
 mod tests {
-    use super::{InvalidPublicationSettings, MAX_LANGUAGE_LENGTH, MAX_POST_LENGTH, PublicationSettings};
+    use super::{InvalidPublicationSettings, MAX_LANGUAGE_LENGTH, MAX_POST_LENGTH, PostFormat};
 
     #[test]
     fn validates_trimmed_settings_and_post_length() {
         let language = "я".repeat(MAX_LANGUAGE_LENGTH);
-        let settings = PublicationSettings::new(&format!(" {language} "), "  Clear  ", MAX_POST_LENGTH).unwrap();
+        let settings = PostFormat::new(&format!(" {language} "), "  Clear  ", MAX_POST_LENGTH).unwrap();
         assert_eq!(settings.language(), language);
         assert_eq!(settings.style(), "Clear");
         assert_eq!(settings.max_characters(), MAX_POST_LENGTH);
         assert_eq!(
-            PublicationSettings::new(&language, "Clear", MAX_POST_LENGTH + 1),
+            PostFormat::new(&language, "Clear", MAX_POST_LENGTH + 1),
             Err(InvalidPublicationSettings::MaxCharacters)
         );
         assert_eq!(
-            PublicationSettings::new(&language, "  ", 1000),
+            PostFormat::new(&language, "  ", 1000),
             Err(InvalidPublicationSettings::Style)
         );
     }

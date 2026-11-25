@@ -133,9 +133,9 @@ channel_url = f"{channels_url}/{first['id']}"
 missing_url = f"{channels_url}/{second['id'] + 1}"
 settings_url = f"{channel_url}/publication-settings"
 missing_settings_url = f"{missing_url}/publication-settings"
-default_settings = {"language": "English", "style": "Clear and concise", "max_characters": 1500}
+default_settings = {"language": "English", "style": "Clear and concise", "max_characters": 1500, "auto_publish": False}
 settings = {"language": " Russian ", "style": " Short and factual ", "max_characters": 4096}
-saved_settings = {"language": "Russian", "style": "Short and factual", "max_characters": 4096}
+saved_settings = {"language": "Russian", "style": "Short and factual", "max_characters": 4096, "auto_publish": False}
 
 request("GET", settings_url, 401, authenticated=False)
 request("PUT", settings_url, 401, settings, authenticated=False)
@@ -143,9 +143,16 @@ request("GET", missing_settings_url, 404)
 request("PUT", missing_settings_url, 404, settings)
 assert request("GET", settings_url, 200) == default_settings
 request("PUT", settings_url, 422, {**settings, "max_characters": 4097})
+request("PUT", settings_url, 422, {**settings, "auto_publish": "true"})
 assert request("GET", settings_url, 200) == default_settings
 assert request("PUT", settings_url, 200, settings) == saved_settings
+automatic = {**saved_settings, "auto_publish": True}
+assert request("PUT", settings_url, 200, {**settings, "auto_publish": True}) == automatic
+assert request("GET", settings_url, 200) == automatic
+assert request("PUT", settings_url, 200, settings) == automatic
+assert request("PUT", settings_url, 200, {**settings, "auto_publish": None}) == automatic
 assert request("GET", f"{channels_url}/{second['id']}/publication-settings", 200) == default_settings
+assert request("PUT", settings_url, 200, {**settings, "auto_publish": False}) == saved_settings
 
 changes = {"name": " Research ", "topic": " Astronomy "}
 updated = {"id": first["id"], "name": "Research", "topic": "Astronomy"}
@@ -182,11 +189,22 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    format_query='SELECT id, post_language, post_style, post_max_characters FROM izvod.channels ORDER BY id'
+    previous_formats=$(database_query "$format_query")
+    # Restore the schema from c5531be and verify that existing channels retain their post formats.
+    database_query "ALTER TABLE izvod.channels DROP COLUMN auto_publish;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '09d73af4029449b0c30f62f44fcc9698bde0fc1b1688ffb78e627478414348a8fd16e913f386d22ae9ea5611bbb113a5',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    [ "$(database_query "$format_query")" = "$previous_formats" ]
+    database_true 'SELECT bool_and(NOT auto_publish) FROM izvod.channels'
+
     channels_query='SELECT id, name, topic FROM izvod.channels ORDER BY id'
     previous_channels=$(database_query "$channels_query")
     # Restore the initial schema recorded by Izvod commit 0d914c0 in this test database.
     database_query "ALTER TABLE izvod.channels
-        DROP COLUMN post_language, DROP COLUMN post_style, DROP COLUMN post_max_characters;
+        DROP COLUMN post_language, DROP COLUMN post_style, DROP COLUMN post_max_characters, DROP COLUMN auto_publish;
         UPDATE public._izvod_migrations SET checksum = decode(
             '520fd08c832c6b7f58c7e65678ec3f5e8a0c5a842931dde35df3e849a590f4bc557d2a33269bf256e61c799bee90b34d',
             'hex') WHERE version = 1 AND success"
