@@ -89,45 +89,60 @@ open_owner_session() {
         sed -n 's/^[Ss]et-[Cc]ookie: \(__Host-izvod_session=[^;]*\);.*/\1/p'
 }
 
-channel_response() {
-    channel_cookie=$1
-    shift
-    curl --noproxy '*' --silent --show-error --max-time 5 --write-out '\n%{http_code}' \
-        --cookie "$channel_cookie" "$@" "http://$host_address/api/v1/channels"
-}
-
 expect_channels() {
-    expect_status api/v1/channels 401
-    expect_status api/v1/channels 401 --header 'Content-Type: application/json' \
-        --data '{"name":"News","topic":"Science"}'
-    expect_status api/v1/channels 422 --cookie "$1" --header 'Content-Type: application/json' \
-        --data '{"name":" ","topic":"Science"}'
-    expect_status api/v1/channels 422 --cookie "$1" --header 'Content-Type: application/json' \
-        --data '["News","Science"]'
-    expect_status api/v1/channels 422 --cookie "$1" --header 'Content-Type: application/json' \
-        --data '{"name":"News","topic":"Science\u0000"}'
-
-    first_channel=$(channel_response "$1" --header 'Content-Type: application/json' \
-        --data '{"name":" News ","topic":" Science "}')
-    second_channel=$(channel_response "$1" --header 'Content-Type: application/json' \
-        --data '{"name":"Reviews","topic":"Books"}')
-    channel_list=$(channel_response "$1")
-    python3 -I - "$first_channel" "$second_channel" "$channel_list" <<'PY'
+    python3 -I - "$host_address" "$1" <<'PY'
 import json
 import sys
+from urllib.error import HTTPError
+from urllib.request import ProxyHandler, Request, build_opener
 
-def read_response(response, expected_status):
-    body, status = response.rsplit("\n", 1)
-    assert status == expected_status, f"Expected HTTP {expected_status}, got {status}"
-    return json.loads(body)
+host, cookie = sys.argv[1:]
+channels_url = f"http://{host}/api/v1/channels"
+opener = build_opener(ProxyHandler({}))
 
-first = read_response(sys.argv[1], "201")
-second = read_response(sys.argv[2], "201")
+def request(method, url, status, payload=None, authenticated=True):
+    headers = {"Cookie": cookie} if authenticated else {}
+    data = None
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(payload).encode()
+    try:
+        response = opener.open(Request(url, data=data, headers=headers, method=method), timeout=5)
+    except HTTPError as error:
+        response = error
+    with response:
+        assert response.status == status, f"{method} {url}: expected HTTP {status}, got {response.status}"
+        if status in (200, 201):
+            return json.load(response)
+
+request("GET", channels_url, 401, authenticated=False)
+request("POST", channels_url, 401, {"name": "News", "topic": "Science"}, authenticated=False)
+request("POST", channels_url, 422, {"name": " ", "topic": "Science"})
+request("POST", channels_url, 422, ["News", "Science"])
+request("POST", channels_url, 422, {"name": "News", "topic": "Science\0"})
+
+first = request("POST", channels_url, 201, {"name": " News ", "topic": " Science "})
+second = request("POST", channels_url, 201, {"name": "Reviews", "topic": "Books"})
 assert type(first["id"]) is int and type(second["id"]) is int, "Expected integer channel IDs"
 assert 0 < first["id"] < second["id"], "Expected distinct ascending channel IDs"
 assert first == {"id": first["id"], "name": "News", "topic": "Science"}
 assert second == {"id": second["id"], "name": "Reviews", "topic": "Books"}
-assert read_response(sys.argv[3], "200") == [first, second], "Expected both created channels in ID order"
+assert request("GET", channels_url, 200) == [first, second], "Expected both created channels in ID order"
+
+channel_url = f"{channels_url}/{first['id']}"
+missing_url = f"{channels_url}/{second['id'] + 1}"
+changes = {"name": " Research ", "topic": " Astronomy "}
+updated = {"id": first["id"], "name": "Research", "topic": "Astronomy"}
+
+request("GET", channel_url, 401, authenticated=False)
+request("PUT", channel_url, 401, changes, authenticated=False)
+request("GET", missing_url, 404)
+request("PUT", missing_url, 404, changes)
+request("PUT", channel_url, 422, {"name": "New name", "topic": ""})
+assert request("GET", channel_url, 200) == first, "Expected original settings after the rejected update"
+assert request("PUT", channel_url, 200, changes) == updated
+assert request("GET", channel_url, 200) == updated
+assert request("GET", channels_url, 200) == [updated, second], "Expected only the selected channel to change"
 PY
 }
 

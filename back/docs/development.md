@@ -31,9 +31,11 @@ for local development in browsers that allow secure cookies there.
 
 ## Channels
 
-`GET /api/v1/channels` lists channels by ID. `POST /api/v1/channels` creates a channel and returns it
-with `201`. Both endpoints require an owner session. Each channel has an `id`, `name`, and `topic`.
-The create request takes a JSON object with `name` (1–120 characters) and `topic` (1–2,000 characters).
+`GET /api/v1/channels` lists channels by ID. `POST /api/v1/channels` creates a channel and returns it with `201`.
+`GET /api/v1/channels/{id}` returns a channel. `PUT /api/v1/channels/{id}` replaces its settings and returns it.
+Both requests by ID return `404` for a missing channel. All channel endpoints require an owner session.
+Each channel has an `id`, `name`, and `topic`. Create and update requests take a JSON object with `name`
+(1–120 characters) and `topic` (1–2,000 characters).
 The server trims surrounding whitespace. Invalid settings, including NUL characters, return `422`.
 
 ## Runtime and migrations

@@ -1,4 +1,4 @@
-use axum::extract::{DefaultBodyLimit, State};
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
 use axum::routing::get;
@@ -14,8 +14,15 @@ use super::owner_sessions::require_owner;
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum CreateChannelRequest {
+enum ChannelSettingsRequest {
     Object { name: String, topic: String },
+}
+
+impl ChannelSettingsRequest {
+    fn into_settings(self) -> Result<ChannelSettings, (StatusCode, String)> {
+        let Self::Object { name, topic } = self;
+        ChannelSettings::new(&name, &topic).map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))
+    }
 }
 
 #[derive(Serialize)]
@@ -39,6 +46,7 @@ pub(super) fn router(database: Postgres) -> Router {
     let sessions = OwnerSessions::new(database.clone());
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
+        .route("/api/v1/channels/{id}", get(fetch).put(update))
         .route_layer(from_fn_with_state(sessions, require_owner))
         .layer(DefaultBodyLimit::max(32 * 1024))
         .layer(map_response(no_store))
@@ -52,15 +60,35 @@ async fn list(State(database): State<Postgres>) -> Result<Json<Vec<ChannelRespon
 
 async fn create(
     State(database): State<Postgres>,
-    Json(CreateChannelRequest::Object { name, topic }): Json<CreateChannelRequest>,
+    Json(request): Json<ChannelSettingsRequest>,
 ) -> Result<(StatusCode, Json<ChannelResponse>), (StatusCode, String)> {
-    let settings =
-        ChannelSettings::new(&name, &topic).map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
     let channel = database
-        .insert_channel(settings)
+        .insert_channel(request.into_settings()?)
         .await
         .map_err(|error| (internal_error(error), String::new()))?;
     Ok((StatusCode::CREATED, Json(channel.into())))
+}
+
+async fn fetch(State(database): State<Postgres>, Path(id): Path<i32>) -> Result<Json<ChannelResponse>, StatusCode> {
+    let channel = database
+        .find_channel(id)
+        .await
+        .map_err(internal_error)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(channel.into()))
+}
+
+async fn update(
+    State(database): State<Postgres>,
+    Path(id): Path<i32>,
+    Json(request): Json<ChannelSettingsRequest>,
+) -> Result<Json<ChannelResponse>, (StatusCode, String)> {
+    let channel = database
+        .update_channel(id, request.into_settings()?)
+        .await
+        .map_err(|error| (internal_error(error), String::new()))?
+        .ok_or((StatusCode::NOT_FOUND, String::new()))?;
+    Ok(Json(channel.into()))
 }
 
 fn internal_error(error: anyhow::Error) -> StatusCode {
@@ -70,12 +98,12 @@ fn internal_error(error: anyhow::Error) -> StatusCode {
 
 #[cfg(test)]
 mod tests {
-    use super::CreateChannelRequest;
+    use super::ChannelSettingsRequest;
     use axum::Json;
 
     #[test]
-    fn channel_creation_requires_a_json_object() {
-        assert!(Json::<CreateChannelRequest>::from_bytes(br#"{"name":"News","topic":"Science"}"#).is_ok());
-        assert!(Json::<CreateChannelRequest>::from_bytes(br#"["News","Science"]"#).is_err());
+    fn channel_settings_require_a_json_object() {
+        assert!(Json::<ChannelSettingsRequest>::from_bytes(br#"{"name":"News","topic":"Science"}"#).is_ok());
+        assert!(Json::<ChannelSettingsRequest>::from_bytes(br#"["News","Science"]"#).is_err());
     }
 }
