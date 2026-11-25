@@ -6,8 +6,9 @@ Run `make build` to build the Rust workspace and `make format` to format it. Run
 the pinned toolchain. The first Rust command can download the toolchain and components through `rustup`.
 
 Use real PostgreSQL for persistence integration tests and controlled HTTP fixtures for external providers.
-Run `make test-integration` with Docker and `curl` installed. It checks host access, migrations, recovery after a
-database outage, graceful shutdown during startup, and database role upgrades. It removes its test stacks on exit.
+Run `make test-integration` with Docker, `curl`, and Python 3 installed. It checks host access, owner and channel API
+behavior, recovery after a database outage, graceful shutdown during startup, and upgrades from an earlier
+database schema and role. It removes its test stacks on exit.
 
 On pushes to `main`, [backend CI](../../.github/workflows/backend.yml) checks line length and runs `make check`,
 `make build`, and `make test-integration`.
@@ -33,7 +34,7 @@ for local development in browsers that allow secure cookies there.
 `GET /api/v1/channels` lists channels by ID. `POST /api/v1/channels` creates a channel and returns it
 with `201`. Both endpoints require an owner session. Each channel has an `id`, `name`, and `topic`.
 The create request takes a JSON object with `name` (1–120 characters) and `topic` (1–2,000 characters).
-The server trims surrounding whitespace and returns `422` for invalid settings.
+The server trims surrounding whitespace. Invalid settings, including NUL characters, return `422`.
 
 ## Runtime and migrations
 

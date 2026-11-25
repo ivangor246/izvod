@@ -89,21 +89,46 @@ open_owner_session() {
         sed -n 's/^[Ss]et-[Cc]ookie: \(__Host-izvod_session=[^;]*\);.*/\1/p'
 }
 
+channel_response() {
+    channel_cookie=$1
+    shift
+    curl --noproxy '*' --silent --show-error --max-time 5 --write-out '\n%{http_code}' \
+        --cookie "$channel_cookie" "$@" "http://$host_address/api/v1/channels"
+}
+
 expect_channels() {
     expect_status api/v1/channels 401
     expect_status api/v1/channels 401 --header 'Content-Type: application/json' \
         --data '{"name":"News","topic":"Science"}'
     expect_status api/v1/channels 422 --cookie "$1" --header 'Content-Type: application/json' \
         --data '{"name":" ","topic":"Science"}'
-    expect_status api/v1/channels 201 --cookie "$1" --header 'Content-Type: application/json' \
-        --data '{"name":" News ","topic":" Science "}'
-    expect_status api/v1/channels 200 --cookie "$1"
-    channels=$(curl --noproxy '*' --fail --silent --show-error --max-time 5 \
-        --cookie "$1" "http://$host_address/api/v1/channels")
-    case "$channels" in
-        *'"name":"News","topic":"Science"'*) ;;
-        *) printf 'Expected the created channel in the response.\n' >&2; exit 1 ;;
-    esac
+    expect_status api/v1/channels 422 --cookie "$1" --header 'Content-Type: application/json' \
+        --data '["News","Science"]'
+    expect_status api/v1/channels 422 --cookie "$1" --header 'Content-Type: application/json' \
+        --data '{"name":"News","topic":"Science\u0000"}'
+
+    first_channel=$(channel_response "$1" --header 'Content-Type: application/json' \
+        --data '{"name":" News ","topic":" Science "}')
+    second_channel=$(channel_response "$1" --header 'Content-Type: application/json' \
+        --data '{"name":"Reviews","topic":"Books"}')
+    channel_list=$(channel_response "$1")
+    python3 -I - "$first_channel" "$second_channel" "$channel_list" <<'PY'
+import json
+import sys
+
+def read_response(response, expected_status):
+    body, status = response.rsplit("\n", 1)
+    assert status == expected_status, f"Expected HTTP {expected_status}, got {status}"
+    return json.loads(body)
+
+first = read_response(sys.argv[1], "201")
+second = read_response(sys.argv[2], "201")
+assert type(first["id"]) is int and type(second["id"]) is int, "Expected integer channel IDs"
+assert 0 < first["id"] < second["id"], "Expected distinct ascending channel IDs"
+assert first == {"id": first["id"], "name": "News", "topic": "Science"}
+assert second == {"id": second["id"], "name": "Reviews", "topic": "Books"}
+assert read_response(sys.argv[3], "200") == [first, second], "Expected both created channels in ID order"
+PY
 }
 
 expect_owner_sessions() {
@@ -134,15 +159,27 @@ expect_legacy_role_upgrade() {
     export COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME-legacy"
     compose --file "$project_root/back/scripts/fixtures/legacy-postgres.yaml" up --detach db
     wait_for 'The legacy database did not start with a superuser.' legacy_database_is_ready
-    database_query 'CREATE SCHEMA izvod'
-    compose run --build --rm -T --no-deps app migrate
-    printf '%s\n' 'legacy test passphrase' | compose run --rm -T --no-deps app set-owner-password
+    legacy_session_token=$(printf '%064d' 0)
+    compose exec -T db psql -w -X -U izvod -d izvod -v ON_ERROR_STOP=1 \
+        --set="owner_password_hash=$1" --set="session_token=$legacy_session_token" \
+        < "$project_root/back/scripts/fixtures/pre-channels.sql"
+    checksum_query="SELECT encode(checksum, 'hex') FROM public._izvod_migrations WHERE version = 1 AND success"
+    legacy_checksum=$(database_query "$checksum_query")
+    [ -n "$legacy_checksum" ]
 
     make -C "$project_root" restrict-db-role
     database_true 'SELECT NOT rolsuper FROM pg_roles WHERE rolname = current_user'
-    database_true 'SELECT EXISTS (SELECT FROM public._izvod_migrations WHERE version = 1 AND success)'
-    database_true "SELECT starts_with(password_hash, '\$argon2id\$') FROM izvod.owner_credentials"
+    compose up --build --wait --wait-timeout 90 app
+    host_address=$(compose port app 3000)
+    updated_checksum=$(database_query "$checksum_query")
+    [ -n "$updated_checksum" ]
+    [ "$updated_checksum" != "$legacy_checksum" ]
+    [ "$(database_query 'SELECT password_hash FROM izvod.owner_credentials')" = "$1" ]
+    legacy_cookie="__Host-izvod_session=$legacy_session_token"
+    expect_status api/v1/auth/session 204 --cookie "$legacy_cookie"
+    expect_channels "$legacy_cookie"
     compose run --rm -T --no-deps app migrate
+    expect_status api/v1/auth/session 204 --cookie "$legacy_cookie"
 }
 
 expect_clean_stop() {
@@ -213,7 +250,8 @@ expect_clean_stop_during_migration
 
 export COMPOSE_FILE="$project_root/compose.yaml"
 export COMPOSE_DISABLE_ENV_FILE=1
+legacy_password_hash=$(database_query 'SELECT password_hash FROM izvod.owner_credentials')
 env -u POSTGRES_PASSWORD make -C "$project_root" logs >/dev/null
 env -u POSTGRES_PASSWORD make -C "$project_root" down
-expect_legacy_role_upgrade
+expect_legacy_role_upgrade "$legacy_password_hash"
 printf 'Runtime integration checks passed.\n'

@@ -5,13 +5,14 @@ use izvod_domain::channels::{Channel, ChannelSettings};
 use super::Postgres;
 
 impl ChannelStore for Postgres {
-    async fn insert_channel(&self, settings: &ChannelSettings) -> Result<i32> {
-        sqlx::query_scalar("INSERT INTO izvod.channels (name, topic) VALUES ($1, $2) RETURNING id")
+    async fn insert_channel(&self, settings: ChannelSettings) -> Result<Channel> {
+        let id = sqlx::query_scalar("INSERT INTO izvod.channels (name, topic) VALUES ($1, $2) RETURNING id")
             .bind(settings.name())
             .bind(settings.topic())
             .fetch_one(&self.pool)
             .await
-            .context("Could not create channel")
+            .context("Could not create channel")?;
+        Ok(Channel { id, settings })
     }
 
     async fn list_channels(&self) -> Result<Vec<Channel>> {

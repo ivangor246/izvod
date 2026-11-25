@@ -19,10 +19,13 @@ impl ChannelSettings {
     pub fn new(name: &str, topic: &str) -> Result<Self, InvalidChannelSettings> {
         let name = name.trim();
         let topic = topic.trim();
-        if !(1..=MAX_NAME_LENGTH).contains(&name.chars().count()) || name.contains('\0') {
+        if name.contains('\0') || topic.contains('\0') {
+            return Err(InvalidChannelSettings::NulCharacter);
+        }
+        if !(1..=MAX_NAME_LENGTH).contains(&name.chars().count()) {
             return Err(InvalidChannelSettings::Name);
         }
-        if !(1..=MAX_TOPIC_LENGTH).contains(&topic.chars().count()) || topic.contains('\0') {
+        if !(1..=MAX_TOPIC_LENGTH).contains(&topic.chars().count()) {
             return Err(InvalidChannelSettings::Topic);
         }
         Ok(Self {
@@ -44,6 +47,7 @@ impl ChannelSettings {
 pub enum InvalidChannelSettings {
     Name,
     Topic,
+    NulCharacter,
 }
 
 impl fmt::Display for InvalidChannelSettings {
@@ -54,6 +58,7 @@ impl fmt::Display for InvalidChannelSettings {
                 formatter,
                 "Use 1 to {MAX_TOPIC_LENGTH} characters for the channel topic."
             ),
+            Self::NulCharacter => formatter.write_str("The channel name and topic cannot contain a NUL character."),
         }
     }
 }
@@ -77,7 +82,11 @@ mod tests {
         assert_eq!(ChannelSettings::new("Name", "  "), Err(InvalidChannelSettings::Topic));
         assert_eq!(
             ChannelSettings::new("Name", "Topic\0"),
-            Err(InvalidChannelSettings::Topic)
+            Err(InvalidChannelSettings::NulCharacter)
+        );
+        assert_eq!(
+            ChannelSettings::new("Name\0", "Topic"),
+            Err(InvalidChannelSettings::NulCharacter)
         );
     }
 }

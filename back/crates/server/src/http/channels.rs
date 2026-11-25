@@ -4,7 +4,7 @@ use axum::middleware::{from_fn_with_state, map_response};
 use axum::routing::get;
 use axum::{Json, Router};
 use izvod_adapters::postgres::Postgres;
-use izvod_application::channels::{ChannelStore, create_channel};
+use izvod_application::channels::ChannelStore;
 use izvod_application::owner_sessions::OwnerSessions;
 use izvod_domain::channels::{Channel, ChannelSettings};
 use serde::{Deserialize, Serialize};
@@ -13,9 +13,9 @@ use super::no_store;
 use super::owner_sessions::require_owner;
 
 #[derive(Deserialize)]
-struct CreateChannelRequest {
-    name: String,
-    topic: String,
+#[serde(untagged)]
+enum CreateChannelRequest {
+    Object { name: String, topic: String },
 }
 
 #[derive(Serialize)]
@@ -52,11 +52,12 @@ async fn list(State(database): State<Postgres>) -> Result<Json<Vec<ChannelRespon
 
 async fn create(
     State(database): State<Postgres>,
-    Json(request): Json<CreateChannelRequest>,
+    Json(CreateChannelRequest::Object { name, topic }): Json<CreateChannelRequest>,
 ) -> Result<(StatusCode, Json<ChannelResponse>), (StatusCode, String)> {
-    let settings = ChannelSettings::new(&request.name, &request.topic)
-        .map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
-    let channel = create_channel(&database, settings)
+    let settings =
+        ChannelSettings::new(&name, &topic).map_err(|error| (StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
+    let channel = database
+        .insert_channel(settings)
         .await
         .map_err(|error| (internal_error(error), String::new()))?;
     Ok((StatusCode::CREATED, Json(channel.into())))
@@ -65,4 +66,16 @@ async fn create(
 fn internal_error(error: anyhow::Error) -> StatusCode {
     tracing::error!(error = %format_args!("{error:#}"), "Channel request failed");
     StatusCode::INTERNAL_SERVER_ERROR
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CreateChannelRequest;
+    use axum::Json;
+
+    #[test]
+    fn channel_creation_requires_a_json_object() {
+        assert!(Json::<CreateChannelRequest>::from_bytes(br#"{"name":"News","topic":"Science"}"#).is_ok());
+        assert!(Json::<CreateChannelRequest>::from_bytes(br#"["News","Science"]"#).is_err());
+    }
 }
