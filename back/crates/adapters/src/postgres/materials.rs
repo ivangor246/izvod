@@ -1,9 +1,77 @@
+use std::num::NonZeroU8;
+
 use anyhow::{Context, Result};
+use izvod_application::materials::{MaterialDetails, MaterialReader, MaterialSummary};
 use izvod_application::rss::collection::MaterialStore;
 use izvod_domain::rss::FeedEntry;
 use jiff::Timestamp;
+use sqlx::Row;
+use sqlx::postgres::PgRow;
 
 use super::Postgres;
+
+fn summary(row: &PgRow) -> Result<MaterialSummary> {
+    Ok(MaterialSummary {
+        id: row.try_get("id")?,
+        article_url: row.try_get("article_url")?,
+        title: row.try_get("title")?,
+    })
+}
+
+impl MaterialReader for Postgres {
+    async fn list_materials(
+        &self,
+        channel_id: i32,
+        before_id: Option<i64>,
+        limit: NonZeroU8,
+    ) -> Result<Option<Vec<MaterialSummary>>> {
+        let rows = sqlx::query(
+            "SELECT id, article_url, title FROM izvod.materials
+             WHERE channel_id = $1 AND ($2::bigint IS NULL OR id < $2) ORDER BY id DESC LIMIT $3",
+        )
+        .bind(channel_id)
+        .bind(before_id)
+        .bind(i64::from(limit.get()))
+        .fetch_all(&self.pool)
+        .await
+        .context("Could not list channel materials")?;
+        if rows.is_empty() {
+            let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM izvod.channels WHERE id = $1)")
+                .bind(channel_id)
+                .fetch_one(&self.pool)
+                .await?;
+            return Ok(exists.then(Vec::new));
+        }
+        Ok(Some(rows.iter().map(summary).collect::<Result<_>>()?))
+    }
+
+    async fn find_material(&self, channel_id: i32, material_id: i64) -> Result<Option<MaterialDetails>> {
+        let row = sqlx::query(
+            "SELECT id, article_url, title, body,
+                    (extract(epoch FROM published_at) * 1000000)::bigint AS published_us,
+                    (extract(epoch FROM collected_at) * 1000000)::bigint AS collected_us,
+                    ARRAY(SELECT feed_url FROM izvod.material_feeds WHERE material_id = m.id ORDER BY feed_url)
+                        AS feed_urls
+             FROM izvod.materials m WHERE channel_id = $1 AND id = $2",
+        )
+        .bind(channel_id)
+        .bind(material_id)
+        .fetch_optional(&self.pool)
+        .await
+        .context("Could not load channel material")?;
+        row.map(|row| {
+            let published: Option<i64> = row.try_get("published_us")?;
+            Ok(MaterialDetails {
+                summary: summary(&row)?,
+                body: row.try_get("body")?,
+                published_at: published.map(Timestamp::from_microsecond).transpose()?,
+                collected_at: Timestamp::from_microsecond(row.try_get("collected_us")?)?,
+                feed_urls: row.try_get("feed_urls")?,
+            })
+        })
+        .transpose()
+    }
+}
 
 impl MaterialStore for Postgres {
     async fn save_entries(&self, channel_id: i32, source_id: i32, entries: &[FeedEntry]) -> Result<Option<u64>> {
@@ -111,16 +179,32 @@ mod tests {
         assert_eq!(db.save_entries(channel, third, &entries).await?, None);
         assert!(db.remove_source(channel, first).await?);
         assert_eq!(db.save_entries(channel, first, &entries).await?, None);
-        let sources: Vec<String> = sqlx::query_scalar(
-            "SELECT f.feed_url FROM izvod.material_feeds f JOIN izvod.materials m ON m.id = f.material_id
-             WHERE m.channel_id = $1 AND m.article_url = 'https://news.example/story#citation'
-               AND m.title = 'First' AND m.body = 'Original' AND m.published_at = 'epoch'::timestamptz
-             ORDER BY f.feed_url",
-        )
-        .bind(channel)
-        .fetch_all(&db.pool)
-        .await?;
-        assert_eq!(sources, [url, "https://news.example/other"]);
+        let limit = NonZeroU8::MIN;
+        let first_page = db.list_materials(channel, None, limit).await?.unwrap();
+        assert_eq!(first_page.len(), 1);
+        let id = first_page[0].id;
+        let material = db.find_material(channel, id).await?.unwrap();
+        assert_eq!(material.summary.article_url, "https://news.example/story#citation");
+        assert_eq!(material.summary.title.as_deref(), Some("First"));
+        assert_eq!(material.body.as_deref(), Some("Original"));
+        assert_eq!(material.published_at, Some(Timestamp::UNIX_EPOCH));
+        assert_eq!(material.feed_urls, [url, "https://news.example/other"]);
+        assert!(db.find_material(other, id).await?.is_none());
+
+        let xml = br#"<rss version="2.0"><channel>
+            <item><link>https://news.example/later</link><description>New report</description></item>
+            </channel></rss>"#;
+        let entries = parse_feed(&FeedUrl::parse(url).unwrap(), xml)?;
+        assert_eq!(db.save_entries(channel, second, &entries).await?, Some(1));
+        let newest = db.list_materials(channel, None, limit).await?.unwrap();
+        assert_eq!(newest.len(), 1);
+        assert!(newest[0].id > id);
+        assert!(newest[0].title.is_none());
+        let older = db.list_materials(channel, Some(newest[0].id), limit).await?.unwrap();
+        assert_eq!(older.len(), 1);
+        assert_eq!(older[0].id, id);
+        assert!(db.list_materials(channel, Some(id), limit).await?.unwrap().is_empty());
+        assert!(db.list_materials(-1, None, limit).await?.is_none());
         Ok(())
     }
 }

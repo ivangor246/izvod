@@ -78,6 +78,18 @@ DNS resolution and on redirects. It connects directly to the feed host.
 It returns `200` with the number of new materials, for example `{"inserted":3}`. A repeat or empty feed returns zero.
 Collection uses the same access rules and upstream error responses as preview.
 
+### Collected materials
+
+`GET /api/v1/channels/{id}/materials` lists saved materials in descending ID order. Each item contains `id`,
+`article_url`, and `title`. The default page size is 50. Set `limit` to 1–100 and pass the last ID from the
+previous page as `before_id` to continue. For example, `?limit=20&before_id=135` returns IDs below 135.
+An empty page returns `[]`. Invalid pagination parameters return `400`.
+
+`GET /api/v1/channels/{id}/materials/{material_id}` also returns `body`, `published_at`, `collected_at`, and
+`feed_urls`. Dates use RFC 3339 in UTC. The title, body, and publication date may be `null`. The body can contain
+source HTML. Feed URLs remain available after removing a subscription. Both endpoints require an owner session
+and return `404` for a missing channel or a material outside the requested channel.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

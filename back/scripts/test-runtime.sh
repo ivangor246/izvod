@@ -132,6 +132,13 @@ assert request("GET", channels_url, 200) == [first, second], "Expected both crea
 
 channel_url = f"{channels_url}/{first['id']}"
 missing_url = f"{channels_url}/{second['id'] + 1}"
+materials_url = f"{channel_url}/materials"
+request("GET", materials_url, 401, authenticated=False)
+request("GET", f"{materials_url}/1", 401, authenticated=False)
+assert request("GET", materials_url, 200) == []
+request("GET", f"{missing_url}/materials", 404)
+request("GET", f"{materials_url}/1", 404)
+request("GET", f"{materials_url}?limit=101", 400)
 settings_url = f"{channel_url}/publication-settings"
 missing_settings_url = f"{missing_url}/publication-settings"
 default_settings = {"language": "English", "style": "Clear and concise", "max_characters": 1500, "auto_publish": False}
