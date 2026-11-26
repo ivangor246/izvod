@@ -2,6 +2,9 @@ mod channels;
 mod materials;
 mod owner_sessions;
 mod rss;
+mod scheduled_rss;
+
+pub use scheduled_rss::FeedLease;
 
 use std::env;
 
@@ -29,6 +32,8 @@ const INITIAL_SCHEMA_BEFORE_COLLECTION_SCHEDULE: &str =
     "88424555b6745daddc966690293bcd7eaef583732c5d62aabd855fc5460c921ed0ac9a2487bc80666c269ded4e751c86";
 const SEPARATE_OWNER_SESSIONS: &str =
     "b20d6bbd7eedf3129930f6ece0bda05f47f7b91eade3e28c4a42b06a034d22028c50240dc585cd23e0f745c10283f5a7";
+const INITIAL_SCHEMA_BEFORE_FEED_LEASES: &str =
+    "c74a069dda15631bc29725c2ceb9c8426d109962cc2740bff39edd89d73ba2f62b00feab56a9e541dcf78a2cd335f6b9";
 
 #[derive(Clone)]
 pub struct Postgres {
@@ -69,8 +74,8 @@ impl Postgres {
                 (version = 1 AND checksum IN (
                     decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'),
                     decode($4, 'hex'), decode($5, 'hex'), decode($6, 'hex'),
-                    decode($7, 'hex'), decode($8, 'hex')))
-                OR (version = 2 AND checksum = decode($9, 'hex'))
+                    decode($7, 'hex'), decode($8, 'hex'), decode($9, 'hex')))
+                OR (version = 2 AND checksum = decode($10, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -81,6 +86,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_RSS_SOURCES)
         .bind(INITIAL_SCHEMA_BEFORE_MATERIALS)
         .bind(INITIAL_SCHEMA_BEFORE_COLLECTION_SCHEDULE)
+        .bind(INITIAL_SCHEMA_BEFORE_FEED_LEASES)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

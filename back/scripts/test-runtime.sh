@@ -261,6 +261,13 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.rss_sources DROP COLUMN last_attempt_at, DROP COLUMN lease_until;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            'c74a069dda15631bc29725c2ceb9c8426d109962cc2740bff39edd89d73ba2f62b00feab56a9e541dcf78a2cd335f6b9',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT bool_and(last_attempt_at IS NULL AND lease_until IS NULL) FROM izvod.rss_sources'
+
     database_query "ALTER TABLE izvod.channels DROP COLUMN collection_interval_minutes;
         UPDATE public._izvod_migrations SET checksum = decode(
             '88424555b6745daddc966690293bcd7eaef583732c5d62aabd855fc5460c921ed0ac9a2487bc80666c269ded4e751c86',
@@ -329,6 +336,21 @@ expect_publication_settings_upgrade() {
 legacy_database_is_ready() {
     compose exec -T db pg_isready -q -h 127.0.0.1 -U izvod -d izvod &&
         database_true 'SELECT rolsuper FROM pg_roles WHERE rolname = current_user'
+}
+
+expect_scheduled_retry() {
+    database_query "WITH channel AS (
+        INSERT INTO izvod.channels (name, topic, collection_interval_minutes) VALUES ('Retry', 'News', 60) RETURNING id)
+        INSERT INTO izvod.rss_sources (channel_id, url, lease_until)
+        SELECT id, 'http://127.0.0.1/retry', now() - interval '1 second' FROM channel"
+    retry_source="FROM izvod.rss_sources WHERE url = 'http://127.0.0.1/retry'"
+    wait_for 'The server did not reclaim the expired RSS attempt.' database_true \
+        "SELECT last_attempt_at IS NOT NULL AND lease_until IS NULL $retry_source"
+    database_query "UPDATE izvod.rss_sources SET last_attempt_at = now() - interval '61 minutes'
+        WHERE url = 'http://127.0.0.1/retry'"
+    wait_for 'The server did not retry the failed feed after its interval.' database_true \
+        "SELECT last_attempt_at > now() - interval '1 minute' $retry_source"
+    database_query "DELETE FROM izvod.channels WHERE name = 'Retry'"
 }
 
 expect_legacy_role_upgrade() {
@@ -406,12 +428,7 @@ database_true 'SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole FRO
 expect_owner_password_setup
 expect_owner_sessions
 expect_publication_settings_upgrade
-db_address=$(compose port db 5432)
-(
-    cd "$project_root/back"
-    export PG_HOST=127.0.0.1 PGPORT="${db_address##*:}" PG_DB=izvod PG_USER=izvod PG_PASS="$POSTGRES_PASSWORD"
-    cargo test --locked -p izvod-adapters --lib collection_preserves_materials_and_feed_provenance -- --ignored
-)
+expect_scheduled_retry
 compose exec -T app sh -ec '
     PGPASSFILE=$(mktemp)
     export PGPASSFILE
@@ -429,6 +446,13 @@ compose start db
 wait_for 'Readiness did not recover after PostgreSQL restarted.' is_ready
 
 expect_clean_stop
+db_address=$(compose port db 5432)
+(
+    cd "$project_root/back"
+    export PG_HOST=127.0.0.1 PGPORT="${db_address##*:}" PG_DB=izvod PG_USER=izvod PG_PASS="$POSTGRES_PASSWORD"
+    cargo test --locked -p izvod-adapters --lib collection_preserves_materials_and_feed_provenance -- --ignored
+    cargo test --locked -p izvod-server scheduled_workers_collect_a_due_subscription_once -- --ignored
+)
 expect_clean_stop_during_migration
 
 export COMPOSE_FILE="$project_root/compose.yaml"

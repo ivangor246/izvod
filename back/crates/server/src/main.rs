@@ -1,5 +1,6 @@
 mod http;
 mod owner;
+mod rss_worker;
 mod shutdown;
 
 use std::env;
@@ -61,8 +62,16 @@ async fn run() -> Result<()> {
                 .await
                 .with_context(|| format!("Could not bind HTTP listener to {address}"))?;
             tracing::info!(address = %listener.local_addr()?, "HTTP server listening");
-            axum::serve(listener, http::router(database, FeedClient::new()?))
-                .with_graceful_shutdown(shutdown)
+            let feeds = FeedClient::new()?;
+            let app = http::router(database.clone(), feeds.clone());
+            axum::serve(listener, app)
+                .with_graceful_shutdown(async move {
+                    tokio::select! {
+                        biased;
+                        () = shutdown => {},
+                        () = rss_worker::run(database, feeds) => {},
+                    }
+                })
                 .await
                 .context("HTTP server failed")?;
         }

@@ -36,6 +36,11 @@ Within a channel, RSS collection identifies a material by its exact normalized a
 fragment. It keeps the first collected version and records each contributing feed URL. Removing a subscription
 preserves these records. Collecting the same URL in another channel creates a separate material.
 
+Each server collects one due RSS subscription at a time using the same workflow as manual collection.
+PostgreSQL leases the subscription for one minute. The worker releases the database connection during download
+and limits the collection attempt to 45 seconds. An interrupted lease expires so another worker can retry.
+Workers poll every five seconds when idle and take the next due feed immediately after finishing one.
+
 Each channel sets its topic, sources, post language, style, length, and evidence policy. By default, the policy accepts
 a primary source or corroboration from two independent sources. The owner can require two independent sources or use
 a minimum score from the model. A configured authoritative source can satisfy the policy on its own. Material

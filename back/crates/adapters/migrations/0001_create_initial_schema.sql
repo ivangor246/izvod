@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS izvod.rss_sources (
     UNIQUE (channel_id, url)
 );
 
+ALTER TABLE izvod.rss_sources
+    ADD COLUMN IF NOT EXISTS last_attempt_at timestamptz,
+    ADD COLUMN IF NOT EXISTS lease_until timestamptz;
+
 CREATE TABLE IF NOT EXISTS izvod.materials (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     channel_id integer NOT NULL REFERENCES izvod.channels ON DELETE CASCADE,

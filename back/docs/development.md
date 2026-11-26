@@ -59,10 +59,13 @@ Invalid policies return `422`. Updating the policy preserves the channel's publi
 ### Collection schedule
 
 `GET /api/v1/channels/{id}/collection-schedule` returns the saved interval. `PUT` replaces it and returns the result.
-Send `{"interval_minutes":60}` for an hourly interval or `{"interval_minutes":null}` for manual collection (the default).
+Send `{"interval_minutes":60}` for hourly collection or `{"interval_minutes":null}` for manual collection (the default).
 The field is required and accepts null or a whole number from 1 to 4,294,967,295. Invalid settings return `422`.
 Both operations require an owner session and return `404` for an unknown channel.
-This endpoint stores the preference. RSS collection currently runs through the entries endpoint below.
+With an interval set, the server collects each subscribed feed in the background. A feed with no previous scheduled
+attempt is due immediately. The interval counts from the end of the last scheduled attempt, including a feed failure.
+Changing the interval updates when existing subscriptions are due. Switching to manual stops new scheduled attempts.
+An attempt already in progress can finish. Manual collection is available in either mode and leaves the schedule intact.
 
 ### RSS sources
 
