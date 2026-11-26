@@ -202,6 +202,11 @@ request("POST", feeds, 409, feed)
 other_source = request("POST", other_feeds, 201, feed)
 assert request("GET", feeds, 200) == [source]
 subscription = f"{feeds}/{source['id']}"
+request("GET", f"{subscription}/entries", 401, authenticated=False)
+request("GET", f"{other_feeds}/{source['id']}/entries", 404)
+private_source = request("POST", feeds, 201, {"url": "http://127.0.0.1/feed"})
+request("GET", f"{feeds}/{private_source['id']}/entries", 502)
+request("DELETE", f"{feeds}/{private_source['id']}", 204)
 request("DELETE", subscription, 401, authenticated=False)
 request("DELETE", f"{other_feeds}/{source['id']}", 404)
 request("DELETE", subscription, 204)

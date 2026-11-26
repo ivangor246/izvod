@@ -67,6 +67,13 @@ An invalid address returns `422`. A duplicate address in the same channel return
 removes that channel's subscription and returns `204`. All three operations require an owner session.
 A missing channel or subscription returns `404`.
 
+`GET /api/v1/channels/{id}/rss-sources/{source_id}/entries` fetches the saved feed on demand for the owner.
+The JSON array contains `article_url`, `title`, `body`, and `published_at` (UTC, RFC 3339). Missing fields other than
+the URL are returned as `null`. The body can contain source HTML. A valid empty feed returns `[]`.
+The request returns `404` for an unknown subscription in that channel and `502` for a blocked or failed feed.
+Downloads have a 15-second timeout and a 4 MiB decoded body limit. The client filters local network addresses during
+DNS resolution and on redirects. It connects directly to the feed host.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

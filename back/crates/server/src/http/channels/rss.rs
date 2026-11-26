@@ -1,9 +1,11 @@
-use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
+use axum::{Extension, Json};
 use izvod_adapters::postgres::Postgres;
+use izvod_adapters::rss::FeedClient;
 use izvod_application::rss::{AddSourceResult, RssSourceStore};
-use izvod_domain::rss::{FeedUrl, RssSource};
+use izvod_domain::rss::{FeedEntry, FeedUrl, RssSource};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::internal_error;
@@ -27,6 +29,45 @@ impl From<RssSource> for SourceResponse {
             url: source.url.as_str().to_owned(),
         }
     }
+}
+
+#[derive(Serialize)]
+pub(super) struct EntryResponse {
+    article_url: String,
+    title: Option<String>,
+    body: Option<String>,
+    published_at: Option<String>,
+}
+
+impl From<FeedEntry> for EntryResponse {
+    fn from(entry: FeedEntry) -> Self {
+        Self {
+            article_url: entry.article_url.as_str().to_owned(),
+            title: entry.title,
+            body: entry.body,
+            published_at: entry
+                .published_at
+                .and_then(|date| Timestamp::try_from(date).ok())
+                .map(|ts| ts.to_string()),
+        }
+    }
+}
+
+pub(super) async fn entries(
+    State(database): State<Postgres>,
+    Extension(feeds): Extension<FeedClient>,
+    Path((channel_id, source_id)): Path<(i32, i32)>,
+) -> Result<Json<Vec<EntryResponse>>, StatusCode> {
+    let url = database
+        .source_url(channel_id, source_id)
+        .await
+        .map_err(internal_error)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    let entries = feeds.fetch(&url).await.map_err(|error| {
+        tracing::warn!(channel_id, source_id, %error, "Could not load feed entries");
+        StatusCode::BAD_GATEWAY
+    })?;
+    Ok(Json(entries.into_iter().map(EntryResponse::from).collect()))
 }
 
 pub(super) async fn add(

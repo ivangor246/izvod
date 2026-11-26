@@ -6,8 +6,9 @@ use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
 use axum::routing::{delete, get};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use izvod_adapters::postgres::Postgres;
+use izvod_adapters::rss::FeedClient;
 use izvod_application::channels::ChannelStore;
 use izvod_application::owner_sessions::OwnerSessions;
 use izvod_domain::channels::{Channel, ChannelSettings};
@@ -46,13 +47,17 @@ impl From<Channel> for ChannelResponse {
     }
 }
 
-pub(super) fn router(database: Postgres) -> Router {
+pub(super) fn router(database: Postgres, feeds: FeedClient) -> Router {
     let sessions = OwnerSessions::new(database.clone());
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
         .route("/api/v1/channels/{id}", get(fetch).put(update))
         .route("/api/v1/channels/{id}/rss-sources", get(rss::list).post(rss::add))
         .route("/api/v1/channels/{id}/rss-sources/{source_id}", delete(rss::remove))
+        .route(
+            "/api/v1/channels/{id}/rss-sources/{source_id}/entries",
+            get(rss::entries).layer(Extension(feeds)),
+        )
         .route(
             "/api/v1/channels/{id}/evidence-policy",
             get(evidence::fetch).put(evidence::update),

@@ -5,6 +5,17 @@ use izvod_domain::rss::{FeedUrl, RssSource};
 use super::Postgres;
 
 impl RssSourceStore for Postgres {
+    async fn source_url(&self, channel_id: i32, source_id: i32) -> Result<Option<FeedUrl>> {
+        let url = sqlx::query_scalar::<_, String>("SELECT url FROM izvod.rss_sources WHERE channel_id = $1 AND id = $2")
+            .bind(channel_id)
+            .bind(source_id)
+            .fetch_optional(&self.pool)
+            .await
+            .context("Could not load RSS source")?;
+        url.map(|value| FeedUrl::parse(&value).context("Invalid stored RSS URL"))
+            .transpose()
+    }
+
     async fn add_source(&self, channel_id: i32, url: FeedUrl) -> Result<AddSourceResult> {
         let result = sqlx::query_scalar(
             "INSERT INTO izvod.rss_sources (channel_id, url) VALUES ($1, $2)

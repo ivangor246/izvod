@@ -1,7 +1,11 @@
+mod fetch;
+
 use anyhow::{Context, Result};
 use feed_rs::{model::Entry, parser};
 use izvod_domain::rss::{FeedEntry, FeedUrl};
 use izvod_domain::web_url::WebUrl;
+
+pub use fetch::FeedClient;
 
 /// Use the final feed URL as the base for relative article links.
 pub fn parse_feed(feed_url: &FeedUrl, document: &[u8]) -> Result<Vec<FeedEntry>> {

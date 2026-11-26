@@ -8,6 +8,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, Result, bail};
 use izvod_adapters::postgres::Postgres;
+use izvod_adapters::rss::FeedClient;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::filter::LevelFilter;
@@ -60,7 +61,7 @@ async fn run() -> Result<()> {
                 .await
                 .with_context(|| format!("Could not bind HTTP listener to {address}"))?;
             tracing::info!(address = %listener.local_addr()?, "HTTP server listening");
-            axum::serve(listener, http::router(database))
+            axum::serve(listener, http::router(database, FeedClient::new()?))
                 .with_graceful_shutdown(shutdown)
                 .await
                 .context("HTTP server failed")?;
