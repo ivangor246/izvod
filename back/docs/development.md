@@ -6,9 +6,9 @@ Run `make build` to build the Rust workspace and `make format` to format it. Run
 the pinned toolchain. The first Rust command can download the toolchain and components through `rustup`.
 
 Use real PostgreSQL for persistence integration tests and controlled HTTP fixtures for external providers.
-Run `make test-integration` with Docker, `curl`, and Python 3 installed. It checks host access, owner and channel API
-behavior, recovery after a database outage, graceful shutdown during startup, and upgrades from an earlier
-database schema and role. It removes its test stacks on exit.
+Run `make test-integration` with Rust, Docker, `curl`, and Python 3 installed. It checks host access, the owner and
+channel APIs, concurrent RSS collection, recovery after a database outage, graceful shutdown during startup, and
+upgrades from an earlier database schema and role. It removes its test stacks on exit.
 
 On pushes to `main`, [backend CI](../../.github/workflows/backend.yml) checks line length and runs `make check`,
 `make build`, and `make test-integration`.
@@ -73,6 +73,10 @@ the URL are returned as `null`. The body can contain source HTML. A valid empty 
 The request returns `404` for an unknown subscription in that channel and `502` for a blocked or failed feed.
 Downloads have a 15-second timeout and a 4 MiB decoded body limit. The client filters local network addresses during
 DNS resolution and on redirects. It connects directly to the feed host.
+
+`POST` on the same entries path fetches the feed and saves its materials in one database transaction after download.
+It returns `200` with the number of new materials, for example `{"inserted":3}`. A repeat or empty feed returns zero.
+Collection uses the same access rules and upstream error responses as preview.
 
 ## Runtime and migrations
 

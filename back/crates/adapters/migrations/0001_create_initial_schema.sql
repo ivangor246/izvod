@@ -37,3 +37,21 @@ CREATE TABLE IF NOT EXISTS izvod.rss_sources (
     url text NOT NULL CHECK (octet_length(url) BETWEEN 1 AND 2048),
     UNIQUE (channel_id, url)
 );
+
+CREATE TABLE IF NOT EXISTS izvod.materials (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    channel_id integer NOT NULL REFERENCES izvod.channels ON DELETE CASCADE,
+    article_url text NOT NULL,
+    url_digest bytea NOT NULL CHECK (url_digest = sha256(convert_to(article_url, 'UTF8'))),
+    title text,
+    body text,
+    published_at timestamptz,
+    collected_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (channel_id, url_digest)
+);
+
+CREATE TABLE IF NOT EXISTS izvod.material_feeds (
+    material_id bigint NOT NULL REFERENCES izvod.materials ON DELETE CASCADE,
+    feed_url text NOT NULL,
+    PRIMARY KEY (material_id, feed_url)
+);

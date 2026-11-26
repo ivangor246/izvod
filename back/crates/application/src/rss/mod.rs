@@ -1,3 +1,5 @@
+pub mod collection;
+
 use std::future::Future;
 
 use anyhow::Result;

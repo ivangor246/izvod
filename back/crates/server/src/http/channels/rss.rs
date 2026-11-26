@@ -3,6 +3,7 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use izvod_adapters::postgres::Postgres;
 use izvod_adapters::rss::FeedClient;
+use izvod_application::rss::collection::{self, CollectionError};
 use izvod_application::rss::{AddSourceResult, RssSourceStore};
 use izvod_domain::rss::{FeedEntry, FeedUrl, RssSource};
 use jiff::Timestamp;
@@ -58,16 +59,37 @@ pub(super) async fn entries(
     Extension(feeds): Extension<FeedClient>,
     Path((channel_id, source_id)): Path<(i32, i32)>,
 ) -> Result<Json<Vec<EntryResponse>>, StatusCode> {
-    let url = database
-        .source_url(channel_id, source_id)
+    let entries = collection::load_entries(&database, &feeds, channel_id, source_id)
         .await
-        .map_err(internal_error)?
-        .ok_or(StatusCode::NOT_FOUND)?;
-    let entries = feeds.fetch(&url).await.map_err(|error| {
-        tracing::warn!(channel_id, source_id, %error, "Could not load feed entries");
-        StatusCode::BAD_GATEWAY
-    })?;
+        .map_err(|error| collection_error(error, channel_id, source_id))?;
     Ok(Json(entries.into_iter().map(EntryResponse::from).collect()))
+}
+
+#[derive(Serialize)]
+pub(super) struct CollectionResponse {
+    inserted: u64,
+}
+
+pub(super) async fn collect(
+    State(database): State<Postgres>,
+    Extension(feeds): Extension<FeedClient>,
+    Path((channel_id, source_id)): Path<(i32, i32)>,
+) -> Result<Json<CollectionResponse>, StatusCode> {
+    let inserted = collection::collect(&database, &feeds, channel_id, source_id)
+        .await
+        .map_err(|error| collection_error(error, channel_id, source_id))?;
+    Ok(Json(CollectionResponse { inserted }))
+}
+
+fn collection_error(error: CollectionError, channel_id: i32, source_id: i32) -> StatusCode {
+    match error {
+        CollectionError::SourceNotFound => StatusCode::NOT_FOUND,
+        CollectionError::Storage(error) => internal_error(error),
+        CollectionError::Feed(error) => {
+            tracing::warn!(channel_id, source_id, %error, "Could not load feed entries");
+            StatusCode::BAD_GATEWAY
+        }
+    }
 }
 
 pub(super) async fn add(

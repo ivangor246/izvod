@@ -9,7 +9,8 @@ export POSTGRES_PASSWORD='runtime+@?pass&word'
 export IZVOD_PORT=0
 
 compose() {
-    docker compose --env-file /dev/null --file "$project_root/compose.yaml" "$@"
+    docker compose --env-file /dev/null --file "$project_root/compose.yaml" \
+        --file "$project_root/back/scripts/fixtures/postgres-port.yaml" "$@"
 }
 
 cleanup() {
@@ -204,8 +205,11 @@ assert request("GET", feeds, 200) == [source]
 subscription = f"{feeds}/{source['id']}"
 request("GET", f"{subscription}/entries", 401, authenticated=False)
 request("GET", f"{other_feeds}/{source['id']}/entries", 404)
+request("POST", f"{subscription}/entries", 401, authenticated=False)
+request("POST", f"{other_feeds}/{source['id']}/entries", 404)
 private_source = request("POST", feeds, 201, {"url": "http://127.0.0.1/feed"})
 request("GET", f"{feeds}/{private_source['id']}/entries", 502)
+request("POST", f"{feeds}/{private_source['id']}/entries", 502)
 request("DELETE", f"{feeds}/{private_source['id']}", 204)
 request("DELETE", subscription, 401, authenticated=False)
 request("DELETE", f"{other_feeds}/{source['id']}", 404)
@@ -235,6 +239,17 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    # Restore the last baseline before collected materials and retain the existing subscriptions.
+    sources_query='SELECT id, channel_id, url FROM izvod.rss_sources ORDER BY id'
+    previous_sources=$(database_query "$sources_query")
+    database_query "DROP TABLE izvod.material_feeds, izvod.materials;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            'bb4cebc7a9c1516cd817bf8ee831d430b3b16545f26d6a19e3d37273950d4a91b9f99d735c7345eada77b44bfc3e0b54',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    [ "$(database_query "$sources_query")" = "$previous_sources" ]
+    database_true 'SELECT NOT EXISTS (SELECT FROM izvod.materials)'
+
     # Restore the schema from 3fcaf45 and verify that existing channels start with empty RSS lists.
     database_query "DROP TABLE izvod.rss_sources;
         UPDATE public._izvod_migrations SET checksum = decode(
@@ -362,6 +377,12 @@ database_true 'SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole FRO
 expect_owner_password_setup
 expect_owner_sessions
 expect_publication_settings_upgrade
+db_address=$(compose port db 5432)
+(
+    cd "$project_root/back"
+    export PG_HOST=127.0.0.1 PGPORT="${db_address##*:}" PG_DB=izvod PG_USER=izvod PG_PASS="$POSTGRES_PASSWORD"
+    cargo test --locked -p izvod-adapters --lib collection_preserves_materials_and_feed_provenance -- --ignored
+)
 compose exec -T app sh -ec '
     PGPASSFILE=$(mktemp)
     export PGPASSFILE

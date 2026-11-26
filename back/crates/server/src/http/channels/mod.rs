@@ -56,7 +56,7 @@ pub(super) fn router(database: Postgres, feeds: FeedClient) -> Router {
         .route("/api/v1/channels/{id}/rss-sources/{source_id}", delete(rss::remove))
         .route(
             "/api/v1/channels/{id}/rss-sources/{source_id}/entries",
-            get(rss::entries).layer(Extension(feeds)),
+            get(rss::entries).post(rss::collect).layer(Extension(feeds)),
         )
         .route(
             "/api/v1/channels/{id}/evidence-policy",

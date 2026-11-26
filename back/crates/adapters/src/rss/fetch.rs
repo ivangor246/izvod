@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
+use izvod_application::rss::collection::FeedReader;
 use izvod_domain::rss::{FeedEntry, FeedUrl};
 use reqwest::{Client, Url, redirect};
 use reqwest_ssrf_guard::Acl;
@@ -62,6 +63,12 @@ impl FeedClient {
         tokio::task::spawn_blocking(move || parse_feed(&final_url, &document))
             .await
             .context("Feed parser task failed")?
+    }
+}
+
+impl FeedReader for FeedClient {
+    async fn fetch(&self, url: &FeedUrl) -> Result<Vec<FeedEntry>> {
+        FeedClient::fetch(self, url).await
     }
 }
 

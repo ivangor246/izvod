@@ -32,6 +32,10 @@ The RSS adapter parses RSS and Atom documents using the final feed URL to resolv
 with an HTTP(S) article link and a title or body. Inline text or HTML takes precedence over the summary. The adapter
 preserves source markup, citation fragments, and the publication date when supplied.
 
+Within a channel, RSS collection identifies a material by its exact normalized article URL, including query and
+fragment. It keeps the first collected version and records each contributing feed URL. Removing a subscription
+preserves these records. Collecting the same URL in another channel creates a separate material.
+
 Each channel sets its topic, sources, post language, style, length, and evidence policy. By default, the policy accepts
 a primary source or corroboration from two independent sources. The owner can require two independent sources or use
 a minimum score from the model. A configured authoritative source can satisfy the policy on its own. Material
