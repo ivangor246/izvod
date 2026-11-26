@@ -1,4 +1,5 @@
 use std::fmt;
+use std::num::NonZeroU32;
 
 const MAX_NAME_LENGTH: usize = 120;
 const MAX_TOPIC_LENGTH: usize = 2_000;
@@ -7,6 +8,11 @@ const MAX_TOPIC_LENGTH: usize = 2_000;
 pub struct Channel {
     pub id: i32,
     pub settings: ChannelSettings,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CollectionSchedule {
+    pub interval_minutes: Option<NonZeroU32>,
 }
 
 #[derive(Debug, PartialEq, Eq)]

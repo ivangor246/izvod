@@ -23,6 +23,8 @@ ALTER TABLE izvod.channels
         CHECK (char_length(post_style) BETWEEN 1 AND 2000),
     ADD COLUMN IF NOT EXISTS post_max_characters integer NOT NULL DEFAULT 1500
         CHECK (post_max_characters BETWEEN 1 AND 4096),
+    ADD COLUMN IF NOT EXISTS collection_interval_minutes bigint
+        CHECK (collection_interval_minutes BETWEEN 1 AND 4294967295),
     ADD COLUMN IF NOT EXISTS auto_publish boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS evidence_mode text NOT NULL DEFAULT 'primary_or_corroborated'
         CHECK (evidence_mode IN ('primary_or_corroborated', 'two_independent_sources', 'minimum_score')),

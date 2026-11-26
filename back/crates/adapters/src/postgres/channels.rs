@@ -1,6 +1,8 @@
+use std::num::NonZeroU32;
+
 use anyhow::{Context, Result, bail};
 use izvod_application::channels::ChannelStore;
-use izvod_domain::channels::{Channel, ChannelSettings};
+use izvod_domain::channels::{Channel, ChannelSettings, CollectionSchedule};
 use izvod_domain::evidence::{EvidencePolicy, EvidenceScore};
 use izvod_domain::publication_settings::{PostFormat, PublicationSettings};
 
@@ -9,6 +11,42 @@ use super::Postgres;
 type ChannelRow = (i32, String, String);
 
 impl ChannelStore for Postgres {
+    async fn collection_schedule(&self, id: i32) -> Result<Option<CollectionSchedule>> {
+        let row = sqlx::query_scalar::<_, Option<i64>>(
+            "SELECT collection_interval_minutes FROM izvod.channels WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .context("Could not load collection schedule")?;
+        row.map(|value| {
+            let interval_minutes = value
+                .map(|minutes| {
+                    u32::try_from(minutes)
+                        .ok()
+                        .and_then(NonZeroU32::new)
+                        .context("Invalid stored collection interval")
+                })
+                .transpose()?;
+            Ok(CollectionSchedule { interval_minutes })
+        })
+        .transpose()
+    }
+
+    async fn update_collection_schedule(
+        &self,
+        id: i32,
+        schedule: CollectionSchedule,
+    ) -> Result<Option<CollectionSchedule>> {
+        let result = sqlx::query("UPDATE izvod.channels SET collection_interval_minutes = $2 WHERE id = $1")
+            .bind(id)
+            .bind(schedule.interval_minutes.map(|minutes| i64::from(minutes.get())))
+            .execute(&self.pool)
+            .await
+            .context("Could not update collection schedule")?;
+        Ok((result.rows_affected() == 1).then_some(schedule))
+    }
+
     async fn evidence_policy(&self, id: i32) -> Result<Option<EvidencePolicy>> {
         let row = sqlx::query_as::<_, (String, Option<i16>)>(
             "SELECT evidence_mode, minimum_evidence_score FROM izvod.channels WHERE id = $1",

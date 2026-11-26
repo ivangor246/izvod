@@ -56,6 +56,14 @@ The request and response share the following JSON format.
 
 Invalid policies return `422`. Updating the policy preserves the channel's publication preferences.
 
+### Collection schedule
+
+`GET /api/v1/channels/{id}/collection-schedule` returns the saved interval. `PUT` replaces it and returns the result.
+Send `{"interval_minutes":60}` for an hourly interval or `{"interval_minutes":null}` for manual collection (the default).
+The field is required and accepts null or a whole number from 1 to 4,294,967,295. Invalid settings return `422`.
+Both operations require an owner session and return `404` for an unknown channel.
+This endpoint stores the preference. RSS collection currently runs through the entries endpoint below.
+
 ### RSS sources
 
 Use `POST /api/v1/channels/{id}/rss-sources` with `{"url":"https://example.org/feed.xml"}` to subscribe a channel.

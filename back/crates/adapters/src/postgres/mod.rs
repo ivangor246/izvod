@@ -25,6 +25,8 @@ const INITIAL_SCHEMA_BEFORE_RSS_SOURCES: &str =
     "348e93a9fba4d2e3fdc71b857227bd1a3c6c6d241ae4371b0a4caed34965877d2730a36a1420b430a604df47a5f45f81";
 const INITIAL_SCHEMA_BEFORE_MATERIALS: &str =
     "bb4cebc7a9c1516cd817bf8ee831d430b3b16545f26d6a19e3d37273950d4a91b9f99d735c7345eada77b44bfc3e0b54";
+const INITIAL_SCHEMA_BEFORE_COLLECTION_SCHEDULE: &str =
+    "88424555b6745daddc966690293bcd7eaef583732c5d62aabd855fc5460c921ed0ac9a2487bc80666c269ded4e751c86";
 const SEPARATE_OWNER_SESSIONS: &str =
     "b20d6bbd7eedf3129930f6ece0bda05f47f7b91eade3e28c4a42b06a034d22028c50240dc585cd23e0f745c10283f5a7";
 
@@ -66,8 +68,9 @@ impl Postgres {
             "DELETE FROM public._izvod_migrations WHERE success AND (
                 (version = 1 AND checksum IN (
                     decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'),
-                    decode($4, 'hex'), decode($5, 'hex'), decode($6, 'hex'), decode($7, 'hex')))
-                OR (version = 2 AND checksum = decode($8, 'hex'))
+                    decode($4, 'hex'), decode($5, 'hex'), decode($6, 'hex'),
+                    decode($7, 'hex'), decode($8, 'hex')))
+                OR (version = 2 AND checksum = decode($9, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -77,6 +80,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_EVIDENCE_POLICY)
         .bind(INITIAL_SCHEMA_BEFORE_RSS_SOURCES)
         .bind(INITIAL_SCHEMA_BEFORE_MATERIALS)
+        .bind(INITIAL_SCHEMA_BEFORE_COLLECTION_SCHEDULE)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

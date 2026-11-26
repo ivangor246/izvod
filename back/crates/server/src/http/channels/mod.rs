@@ -1,3 +1,4 @@
+mod collection_schedule;
 mod evidence;
 mod materials;
 mod publication;
@@ -53,6 +54,10 @@ pub(super) fn router(database: Postgres, feeds: FeedClient) -> Router {
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
         .route("/api/v1/channels/{id}", get(fetch).put(update))
+        .route(
+            "/api/v1/channels/{id}/collection-schedule",
+            get(collection_schedule::fetch).put(collection_schedule::update),
+        )
         .route("/api/v1/channels/{id}/materials", get(materials::list))
         .route("/api/v1/channels/{id}/materials/{material_id}", get(materials::fetch))
         .route("/api/v1/channels/{id}/rss-sources", get(rss::list).post(rss::add))

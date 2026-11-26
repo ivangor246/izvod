@@ -1,11 +1,17 @@
 use std::future::Future;
 
 use anyhow::Result;
-use izvod_domain::channels::{Channel, ChannelSettings};
+use izvod_domain::channels::{Channel, ChannelSettings, CollectionSchedule};
 use izvod_domain::evidence::EvidencePolicy;
 use izvod_domain::publication_settings::{PostFormat, PublicationSettings};
 
 pub trait ChannelStore {
+    fn collection_schedule(&self, id: i32) -> impl Future<Output = Result<Option<CollectionSchedule>>> + Send;
+    fn update_collection_schedule(
+        &self,
+        id: i32,
+        schedule: CollectionSchedule,
+    ) -> impl Future<Output = Result<Option<CollectionSchedule>>> + Send;
     fn evidence_policy(&self, id: i32) -> impl Future<Output = Result<Option<EvidencePolicy>>> + Send;
     fn update_evidence_policy(
         &self,

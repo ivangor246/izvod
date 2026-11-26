@@ -132,6 +132,21 @@ assert request("GET", channels_url, 200) == [first, second], "Expected both crea
 
 channel_url = f"{channels_url}/{first['id']}"
 missing_url = f"{channels_url}/{second['id'] + 1}"
+schedule_url = f"{channel_url}/collection-schedule"
+manual = {"interval_minutes": None}
+hourly = {"interval_minutes": 60}
+request("GET", schedule_url, 401, authenticated=False)
+request("PUT", schedule_url, 401, hourly, authenticated=False)
+request("GET", f"{missing_url}/collection-schedule", 404)
+request("PUT", f"{missing_url}/collection-schedule", 404, hourly)
+assert request("GET", schedule_url, 200) == manual
+assert request("PUT", schedule_url, 200, hourly) == hourly
+request("PUT", schedule_url, 422, {})
+assert request("GET", schedule_url, 200) == hourly
+assert request("GET", f"{channels_url}/{second['id']}/collection-schedule", 200) == manual
+assert request("PUT", schedule_url, 200, manual) == manual
+assert request("GET", schedule_url, 200) == manual
+
 materials_url = f"{channel_url}/materials"
 request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
@@ -246,6 +261,13 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.channels DROP COLUMN collection_interval_minutes;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '88424555b6745daddc966690293bcd7eaef583732c5d62aabd855fc5460c921ed0ac9a2487bc80666c269ded4e751c86',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT bool_and(collection_interval_minutes IS NULL) FROM izvod.channels'
+
     # Restore the last baseline before collected materials and retain the existing subscriptions.
     sources_query='SELECT id, channel_id, url FROM izvod.rss_sources ORDER BY id'
     previous_sources=$(database_query "$sources_query")
