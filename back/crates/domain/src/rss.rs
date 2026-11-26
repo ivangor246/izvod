@@ -1,23 +1,14 @@
-use url::Url;
+use std::time::SystemTime;
+
+use crate::web_url::WebUrl;
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct FeedUrl(Url);
+pub struct FeedUrl(WebUrl);
 
 impl FeedUrl {
     pub fn parse(input: &str) -> Option<Self> {
-        let input = input.trim();
-        if input.chars().any(char::is_control) {
-            return None;
-        }
-        let mut url = Url::parse(input).ok()?;
-        if !matches!(url.scheme(), "http" | "https")
-            || !url.has_host()
-            || !url.username().is_empty()
-            || url.password().is_some()
-        {
-            return None;
-        }
-        url.set_fragment(None);
+        let mut url = WebUrl::parse(input)?;
+        url.remove_fragment();
         (url.as_str().len() <= 2048).then_some(Self(url))
     }
 
@@ -29,6 +20,14 @@ impl FeedUrl {
 pub struct RssSource {
     pub id: i32,
     pub url: FeedUrl,
+}
+
+#[derive(Debug)]
+pub struct FeedEntry {
+    pub article_url: WebUrl,
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub published_at: Option<SystemTime>,
 }
 
 #[cfg(test)]

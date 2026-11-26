@@ -28,6 +28,10 @@ Collect and normalize RSS entries and web results, remove exact duplicates, and 
 reader interest. Group reports of the same event. Deduplicate events within each channel so a shared story can still
 appear in another channel.
 
+The RSS adapter parses RSS and Atom documents using the final feed URL to resolve relative links. It keeps entries
+with an HTTP(S) article link and a title or body. Inline text or HTML takes precedence over the summary. The adapter
+preserves source markup, citation fragments, and the publication date when supplied.
+
 Each channel sets its topic, sources, post language, style, length, and evidence policy. By default, the policy accepts
 a primary source or corroboration from two independent sources. The owner can require two independent sources or use
 a minimum score from the model. A configured authoritative source can satisfy the policy on its own. Material
