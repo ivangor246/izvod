@@ -1074,8 +1074,10 @@ name = "izvod-adapters"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "aws-lc-rs",
  "feed-rs",
  "form_urlencoded",
+ "hex",
  "izvod-application",
  "izvod-domain",
  "jiff",
@@ -1083,6 +1085,7 @@ dependencies = [
  "reqwest-ssrf-guard",
  "sqlx",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]

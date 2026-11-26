@@ -7,6 +7,7 @@ export COMPOSE_PROJECT_NAME="izvod-runtime-$(date +%s)-$$"
 unset POSTGRES_DB POSTGRES_USER
 export POSTGRES_PASSWORD='runtime+@?pass&word'
 export IZVOD_PORT=0
+export IZVOD_MASTER_KEY="$(python3 -I -c 'import secrets; print(secrets.token_hex(32))')"
 
 compose() {
     docker compose --env-file /dev/null --file "$project_root/compose.yaml" \
@@ -115,6 +116,21 @@ def request(method, url, status, payload=None, authenticated=True):
         assert response.status == status, f"{method} {url}: expected HTTP {status}, got {response.status}"
         if status in (200, 201):
             return json.load(response)
+
+credential = f"http://{host}/api/v1/integrations/brave-search/credential"
+key = {"api_key": "fixture-brave-key"}
+request("GET", credential, 401, authenticated=False)
+request("PUT", credential, 401, key, authenticated=False)
+request("DELETE", credential, 401, authenticated=False)
+assert request("GET", credential, 200) == {"configured": False}
+request("PUT", credential, 204, key)
+request("PUT", credential, 422, {"api_key": " "})
+assert request("GET", credential, 200) == {"configured": True}
+request("PUT", credential, 204, {"api_key": "replacement"})
+assert request("GET", credential, 200) == {"configured": True}
+request("DELETE", credential, 204)
+request("DELETE", credential, 204)
+assert request("GET", credential, 200) == {"configured": False}
 
 request("GET", channels_url, 401, authenticated=False)
 request("POST", channels_url, 401, {"name": "News", "topic": "Science"}, authenticated=False)
@@ -261,6 +277,13 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "DROP TABLE izvod.integration_credentials;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '788d58f57fc35f8251ae08320ad8d167662fd53ec6ad8c51e9cd71bd50e760eb4ce19561280f283ea5c1b7a8f0624793',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT NOT EXISTS (SELECT FROM izvod.integration_credentials)'
+
     database_query "ALTER TABLE izvod.rss_sources DROP COLUMN last_attempt_at, DROP COLUMN lease_until;
         UPDATE public._izvod_migrations SET checksum = decode(
             'c74a069dda15631bc29725c2ceb9c8426d109962cc2740bff39edd89d73ba2f62b00feab56a9e541dcf78a2cd335f6b9',

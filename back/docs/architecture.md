@@ -61,4 +61,6 @@ PostgreSQL stores content, settings, owner sessions, and background jobs. Job le
 Record a successful send with the remote message ID. An ambiguous Telegram send requires owner resolution before
 another attempt because retrying could create a duplicate post.
 
-Encrypt integration credentials before storage with a master key supplied separately to the application.
+Integration credentials belong to the deployment and are shared across channels. The server encrypts each value
+with AES-256-GCM using a separate master key. The integration identifier is authenticated as associated data.
+PostgreSQL stores the ciphertext, authentication tag, and randomly generated nonce together.

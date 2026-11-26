@@ -29,6 +29,22 @@ The login returns `401` for invalid credentials and `429` when attempts come in 
 Sessions last 24 hours and changing the owner password revokes them all. Use HTTPS for the dashboard, or `localhost`
 for local development in browsers that allow secure cookies there.
 
+## Integration credentials
+
+To store a Brave Search key, generate a master key once with `openssl rand -hex 32`. Set `IZVOD_MASTER_KEY`
+in the app environment or Compose `.env` and run `make up`. Keep a separate backup of the master key for database
+restores. Replacing it requires re-entering the saved credentials. RSS works with the variable unset.
+
+Owner sessions can use `/api/v1/integrations/brave-search/credential` with the following methods.
+
+- `PUT` accepts `{"api_key":"..."}` and returns `204` after saving or replacing the key. Use a nonempty token
+  containing printable ASCII characters without spaces. The request body limit is 8 KiB.
+- `GET` returns `{"configured":true}` if a saved key can be decrypted or `{"configured":false}` if none is stored.
+  This checks local storage. Provider authentication takes place when a search is made.
+- `DELETE` removes the credential and returns `204`, including when it was already absent.
+
+These endpoints return `503` when the master key is unset. A malformed master key prevents server startup.
+
 ## Channels
 
 `GET /api/v1/channels` lists channels by ID. `POST /api/v1/channels` creates a channel and returns it with `201`.

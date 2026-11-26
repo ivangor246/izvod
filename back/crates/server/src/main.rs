@@ -8,7 +8,7 @@ use std::net::SocketAddr;
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, bail};
-use izvod_adapters::postgres::Postgres;
+use izvod_adapters::postgres::{CredentialStore, Postgres};
 use izvod_adapters::rss::FeedClient;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -63,7 +63,8 @@ async fn run() -> Result<()> {
                 .with_context(|| format!("Could not bind HTTP listener to {address}"))?;
             tracing::info!(address = %listener.local_addr()?, "HTTP server listening");
             let feeds = FeedClient::new()?;
-            let app = http::router(database.clone(), feeds.clone());
+            let credentials = CredentialStore::from_env(database.clone())?;
+            let app = http::router(database.clone(), feeds.clone(), credentials);
             axum::serve(listener, app)
                 .with_graceful_shutdown(async move {
                     tokio::select! {
