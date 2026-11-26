@@ -1,10 +1,11 @@
 mod evidence;
 mod publication;
+mod rss;
 
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
-use axum::routing::get;
+use axum::routing::{delete, get};
 use axum::{Json, Router};
 use izvod_adapters::postgres::Postgres;
 use izvod_application::channels::ChannelStore;
@@ -50,6 +51,8 @@ pub(super) fn router(database: Postgres) -> Router {
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
         .route("/api/v1/channels/{id}", get(fetch).put(update))
+        .route("/api/v1/channels/{id}/rss-sources", get(rss::list).post(rss::add))
+        .route("/api/v1/channels/{id}/rss-sources/{source_id}", delete(rss::remove))
         .route(
             "/api/v1/channels/{id}/evidence-policy",
             get(evidence::fetch).put(evidence::update),

@@ -185,6 +185,29 @@ assert request("GET", f"{channels_url}/{second['id']}/evidence-policy", 200) == 
 assert request("GET", settings_url, 200) == saved_settings
 assert request("PUT", settings_url, 200, automatic) == automatic
 assert request("GET", policy_url, 200) == score_policy
+
+feeds = f"{channel_url}/rss-sources"
+other_feeds = f"{channels_url}/{second['id']}/rss-sources"
+feed = {"url": "https://example.org/feed.xml"}
+request("GET", feeds, 401, authenticated=False)
+request("POST", feeds, 401, feed, authenticated=False)
+request("GET", f"{missing_url}/rss-sources", 404)
+request("POST", f"{missing_url}/rss-sources", 404, feed)
+assert request("GET", feeds, 200) == []
+request("POST", feeds, 422, {"url": "/feed"})
+request("POST", feeds, 422, [feed["url"]])
+source = request("POST", feeds, 201, {"url": "https://EXAMPLE.org:443/feed.xml#top"})
+assert source["url"] == feed["url"]
+request("POST", feeds, 409, feed)
+other_source = request("POST", other_feeds, 201, feed)
+assert request("GET", feeds, 200) == [source]
+subscription = f"{feeds}/{source['id']}"
+request("DELETE", subscription, 401, authenticated=False)
+request("DELETE", f"{other_feeds}/{source['id']}", 404)
+request("DELETE", subscription, 204)
+request("DELETE", subscription, 404)
+assert request("GET", feeds, 200) == []
+assert request("GET", other_feeds, 200) == [other_source]
 PY
 }
 
@@ -207,6 +230,14 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    # Restore the schema from 3fcaf45 and verify that existing channels start with empty RSS lists.
+    database_query "DROP TABLE izvod.rss_sources;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '348e93a9fba4d2e3fdc71b857227bd1a3c6c6d241ae4371b0a4caed34965877d2730a36a1420b430a604df47a5f45f81',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT NOT EXISTS (SELECT FROM izvod.rss_sources)'
+
     preferences_query='SELECT id, post_language, post_style, post_max_characters, auto_publish FROM izvod.channels'
     previous_preferences=$(database_query "$preferences_query ORDER BY id")
     # Restore the schema from 78d8376, including channels with automatic publishing enabled.

@@ -30,3 +30,10 @@ ALTER TABLE izvod.channels
         CHECK (CASE WHEN evidence_mode = 'minimum_score'
             THEN minimum_evidence_score IS NOT NULL AND minimum_evidence_score BETWEEN 0 AND 100
             ELSE minimum_evidence_score IS NULL END);
+
+CREATE TABLE IF NOT EXISTS izvod.rss_sources (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    channel_id integer NOT NULL REFERENCES izvod.channels ON DELETE CASCADE,
+    url text NOT NULL CHECK (octet_length(url) BETWEEN 1 AND 2048),
+    UNIQUE (channel_id, url)
+);

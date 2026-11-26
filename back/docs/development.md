@@ -56,6 +56,17 @@ The request and response share the following JSON format.
 
 Invalid policies return `422`. Updating the policy preserves the channel's publication preferences.
 
+### RSS sources
+
+Use `POST /api/v1/channels/{id}/rss-sources` with `{"url":"https://example.org/feed.xml"}` to subscribe a channel.
+The response returns `201` with the subscription ID and normalized URL. Use public HTTP or HTTPS feed addresses
+without embedded credentials. Fragments are removed and the normalized URL is limited to 2,048 bytes.
+An invalid address returns `422`. A duplicate address in the same channel returns `409`.
+
+`GET` on the same path lists subscriptions by ID. `DELETE /api/v1/channels/{id}/rss-sources/{source_id}`
+removes that channel's subscription and returns `204`. All three operations require an owner session.
+A missing channel or subscription returns `404`.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

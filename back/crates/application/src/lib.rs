@@ -2,3 +2,4 @@
 
 pub mod channels;
 pub mod owner_sessions;
+pub mod rss;

@@ -1,5 +1,6 @@
 mod channels;
 mod owner_sessions;
+mod rss;
 
 use std::env;
 
@@ -19,6 +20,8 @@ const INITIAL_SCHEMA_BEFORE_AUTO_PUBLISH: &str =
     "09d73af4029449b0c30f62f44fcc9698bde0fc1b1688ffb78e627478414348a8fd16e913f386d22ae9ea5611bbb113a5";
 const INITIAL_SCHEMA_BEFORE_EVIDENCE_POLICY: &str =
     "4e625f2c4514be97f0e52caa0bcf728f2f60aa9b4dc4d6c66d9f3ebb54f1ed9912a96c1e763dc2188983cc47fcd7d052";
+const INITIAL_SCHEMA_BEFORE_RSS_SOURCES: &str =
+    "348e93a9fba4d2e3fdc71b857227bd1a3c6c6d241ae4371b0a4caed34965877d2730a36a1420b430a604df47a5f45f81";
 const SEPARATE_OWNER_SESSIONS: &str =
     "b20d6bbd7eedf3129930f6ece0bda05f47f7b91eade3e28c4a42b06a034d22028c50240dc585cd23e0f745c10283f5a7";
 
@@ -59,8 +62,9 @@ impl Postgres {
         let replaced = sqlx::query(
             "DELETE FROM public._izvod_migrations WHERE success AND (
                 (version = 1 AND checksum IN (
-                    decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'), decode($4, 'hex'), decode($5, 'hex')))
-                OR (version = 2 AND checksum = decode($6, 'hex'))
+                    decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'),
+                    decode($4, 'hex'), decode($5, 'hex'), decode($6, 'hex')))
+                OR (version = 2 AND checksum = decode($7, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -68,6 +72,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_PUBLICATION_SETTINGS)
         .bind(INITIAL_SCHEMA_BEFORE_AUTO_PUBLISH)
         .bind(INITIAL_SCHEMA_BEFORE_EVIDENCE_POLICY)
+        .bind(INITIAL_SCHEMA_BEFORE_RSS_SOURCES)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await
