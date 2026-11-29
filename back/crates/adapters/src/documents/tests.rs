@@ -36,7 +36,10 @@ async fn parses_the_response_using_the_redirect_destination() {
     .await;
     let entries = fixture_client().fetch(&url).await.unwrap();
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].article_url.as_str(), url.as_str().replace("/start", "/news/report"));
+    assert_eq!(
+        entries[0].article_url.as_str(),
+        url.as_str().replace("/start", "/news/report")
+    );
 }
 
 #[tokio::test]
@@ -50,7 +53,10 @@ async fn enforces_the_body_limit_without_content_length() {
 
 #[tokio::test]
 async fn reads_article_pages_and_rejects_binary_responses() {
-    for (mime, expected) in [("text/html; charset=utf-8", Some("<p>News</p>")), ("application/pdf", None)] {
+    for (mime, expected) in [
+        ("text/html; charset=utf-8", Some("<p>News</p>")),
+        ("application/pdf", None),
+    ] {
         let response = format!("HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nConnection: close\r\n\r\n<p>News</p>");
         let url = fixture(vec![response]).await;
         let article = WebUrl::parse(url.as_str()).unwrap();

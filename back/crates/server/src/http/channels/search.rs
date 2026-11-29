@@ -5,8 +5,8 @@ use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
 use izvod_adapters::postgres::Postgres;
 use izvod_application::channels::ChannelStore;
-use izvod_application::search::{SearchError, SearchResult, WebSearch};
 use izvod_application::search::collection;
+use izvod_application::search::{SearchError, SearchResult, WebSearch};
 use izvod_domain::channels::Channel;
 use serde::Serialize;
 

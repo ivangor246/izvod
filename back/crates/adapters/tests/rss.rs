@@ -48,6 +48,10 @@ fn atom_resolves_article_links_and_ignores_attachments_and_opaque_ids() {
 
 #[test]
 fn distinguishes_an_empty_feed_from_an_unrecognized_document() {
-    assert!(parse_feed(&feed_url(), br#"<rss version="2.0"><channel/></rss>"#).unwrap().is_empty());
+    assert!(
+        parse_feed(&feed_url(), br#"<rss version="2.0"><channel/></rss>"#)
+            .unwrap()
+            .is_empty()
+    );
     assert!(parse_feed(&feed_url(), b"<html>Not a feed</html>").is_err());
 }

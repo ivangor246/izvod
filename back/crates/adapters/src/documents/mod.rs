@@ -49,8 +49,17 @@ impl DocumentClient {
     pub(crate) async fn get(&self, address: &str) -> Result<Response> {
         let url = Url::parse(address)?;
         self.acl.validate_url(&url).context("Document destination is blocked")?;
-        let response = self.client.get(url).send().await.context("Could not retrieve document")?;
-        ensure!(response.status().is_success(), "Document returned HTTP {}", response.status());
+        let response = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .context("Could not retrieve document")?;
+        ensure!(
+            response.status().is_success(),
+            "Document returned HTTP {}",
+            response.status()
+        );
         Ok(response)
     }
 }
@@ -61,7 +70,10 @@ pub(crate) async fn read_body(mut response: Response) -> Result<Vec<u8>> {
     }
     let mut document = Vec::new();
     while let Some(chunk) = response.chunk().await.context("Could not read document")? {
-        ensure!(chunk.len() <= MAX_DOCUMENT_BYTES - document.len(), "Document exceeds size limit");
+        ensure!(
+            chunk.len() <= MAX_DOCUMENT_BYTES - document.len(),
+            "Document exceeds size limit"
+        );
         document.extend_from_slice(&chunk);
     }
     Ok(document)
@@ -77,7 +89,10 @@ impl ArticleReader for DocumentClient {
             .to_str()?
             .parse()?;
         ensure!(
-            matches!(content_type.essence_str(), "text/html" | "application/xhtml+xml" | "text/plain"),
+            matches!(
+                content_type.essence_str(),
+                "text/html" | "application/xhtml+xml" | "text/plain"
+            ),
             "Unsupported article media type"
         );
         let encoding = match content_type.get_param(mime::CHARSET) {

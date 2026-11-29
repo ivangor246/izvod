@@ -47,9 +47,16 @@ async fn sends_the_token_in_a_header_and_preserves_web_ranking() -> Result<()> {
     let headers = request.await?;
     let target = headers[0].split_whitespace().nth(1).unwrap();
     let url = Url::parse(&endpoint)?.join(target)?;
-    assert!(url.query_pairs().any(|(key, value)| key == "q" && value == "наука & Rust"));
+    assert!(
+        url.query_pairs()
+            .any(|(key, value)| key == "q" && value == "наука & Rust")
+    );
     assert!(!target.contains("fixture-secret"));
-    assert!(headers.iter().any(|h| h.eq_ignore_ascii_case("x-subscription-token: fixture-secret")));
+    assert!(
+        headers
+            .iter()
+            .any(|h| h.eq_ignore_ascii_case("x-subscription-token: fixture-secret"))
+    );
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0].article_url.as_str(), "https://example.org/a#cite");
     assert_eq!(hits[0].description.as_deref(), Some("Report"));

@@ -47,17 +47,29 @@ impl BraveSearch {
             .send()
             .await
             .context("Could not reach Brave Search")?;
-        ensure!(response.status().is_success(), "Brave Search returned HTTP {}", response.status());
+        ensure!(
+            response.status().is_success(),
+            "Brave Search returned HTTP {}",
+            response.status()
+        );
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.context("Could not read Brave Search response")? {
-            ensure!(chunk.len() <= MAX_RESPONSE_BYTES - body.len(), "Brave Search response too large");
+            ensure!(
+                chunk.len() <= MAX_RESPONSE_BYTES - body.len(),
+                "Brave Search response too large"
+            );
             body.extend_from_slice(&chunk);
         }
         let SearchResponse::Search { web } = serde_json::from_slice(&body).context("Invalid Brave Search response")?;
         let Some(web) = web else {
             return Ok(Vec::new());
         };
-        Ok(web.results.into_iter().take(20).filter_map(WebResult::into_result).collect())
+        Ok(web
+            .results
+            .into_iter()
+            .take(20)
+            .filter_map(WebResult::into_result)
+            .collect())
     }
 }
 

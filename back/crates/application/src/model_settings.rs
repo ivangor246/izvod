@@ -14,7 +14,13 @@ pub enum ModelProvider {
 }
 
 impl ModelProvider {
-    const ALL: [Self; 5] = [Self::OpenAi, Self::Anthropic, Self::DeepSeek, Self::Yandex, Self::Ollama];
+    const ALL: [Self; 5] = [
+        Self::OpenAi,
+        Self::Anthropic,
+        Self::DeepSeek,
+        Self::Yandex,
+        Self::Ollama,
+    ];
 
     pub fn credential(self) -> Option<CredentialId> {
         match self {
@@ -43,7 +49,10 @@ impl ModelSelection {
             .into_iter()
             .find(|id| id.as_str() == provider)
             .context("Unknown model provider")?;
-        ensure!(!model.chars().any(char::is_control), "Model ID contains a control character");
+        ensure!(
+            !model.chars().any(char::is_control),
+            "Model ID contains a control character"
+        );
         let model = model.trim();
         ensure!(!model.is_empty(), "Model ID is required");
         Ok(Self {

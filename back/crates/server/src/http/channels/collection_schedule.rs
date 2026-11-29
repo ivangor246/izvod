@@ -1,8 +1,8 @@
 use std::num::NonZeroU32;
 
-use axum::{Extension, Json};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
+use axum::{Extension, Json};
 use izvod_adapters::postgres::Postgres;
 use izvod_application::channels::{ChannelStore, CollectionSource};
 use izvod_domain::channels::CollectionSchedule;
