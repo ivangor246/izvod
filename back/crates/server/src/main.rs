@@ -6,8 +6,10 @@ mod shutdown;
 use std::env;
 use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
+use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::postgres::{CredentialStore, Postgres};
 use izvod_adapters::rss::FeedClient;
 use tokio::net::TcpListener;
@@ -63,8 +65,9 @@ async fn run() -> Result<()> {
                 .with_context(|| format!("Could not bind HTTP listener to {address}"))?;
             tracing::info!(address = %listener.local_addr()?, "HTTP server listening");
             let feeds = FeedClient::new()?;
-            let credentials = CredentialStore::from_env(database.clone())?;
-            let app = http::router(database.clone(), feeds.clone(), credentials);
+            let credentials = CredentialStore::from_env(database.clone())?.map(Arc::new);
+            let search = BraveSearch::new(credentials.clone())?;
+            let app = http::router(database.clone(), feeds.clone(), credentials, search);
             axum::serve(listener, app)
                 .with_graceful_shutdown(async move {
                     tokio::select! {

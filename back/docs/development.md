@@ -105,6 +105,18 @@ DNS resolution and on redirects. It connects directly to the feed host.
 It returns `200` with the number of new materials, for example `{"inserted":3}`. A repeat or empty feed returns zero.
 Collection uses the same access rules and upstream error responses as preview.
 
+### Web search
+
+`POST /api/v1/channels/{id}/web-search` previews the first page of web results for the saved channel topic.
+It requires an owner session and takes no body. Each call uses the deployment's Brave Search account.
+The server joins the first 75 words and fits them into 600 Unicode characters, keeping whole words where possible.
+These limits follow the [Brave Web Search API](https://api-dashboard.search.brave.com/api-reference/web/search/get).
+
+The response lists `article_url`, `title`, and nullable `description` in provider order.
+Only HTTP(S) links without embedded credentials are included. An empty search returns `[]`.
+The preview leaves the channel's material collection untouched. An unknown channel returns `404`, a missing master
+key or Brave credential returns `503`, and a failed provider request or invalid response returns `502`.
+
 ### Collected materials
 
 `GET /api/v1/channels/{id}/materials` lists saved materials in descending ID order. Each item contains `id`,

@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
 use axum::routing::get;
 use axum::{Json, Router};
+use izvod_adapters::brave_search::CREDENTIAL_NAME;
 use izvod_adapters::postgres::{CredentialStore, Postgres};
 use izvod_application::owner_sessions::OwnerSessions;
 use serde::{Deserialize, Serialize};
@@ -13,7 +14,6 @@ use serde::{Deserialize, Serialize};
 use super::no_store;
 use super::owner_sessions::require_owner;
 
-const BRAVE_SEARCH: &str = "brave-search";
 type Store = Option<Arc<CredentialStore>>;
 
 #[derive(Deserialize)]
@@ -27,7 +27,7 @@ struct CredentialStatus {
     configured: bool,
 }
 
-pub(super) fn router(database: Postgres, credentials: Option<CredentialStore>) -> Router {
+pub(super) fn router(database: Postgres, credentials: Store) -> Router {
     Router::new()
         .route(
             "/api/v1/integrations/brave-search/credential",
@@ -36,12 +36,12 @@ pub(super) fn router(database: Postgres, credentials: Option<CredentialStore>) -
         .route_layer(from_fn_with_state(OwnerSessions::new(database), require_owner))
         .layer(DefaultBodyLimit::max(8192))
         .layer(map_response(no_store))
-        .with_state(credentials.map(Arc::new))
+        .with_state(credentials)
 }
 
 async fn status(State(store): State<Store>) -> Result<Json<CredentialStatus>, StatusCode> {
     let store = store.ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-    let configured = store.load(BRAVE_SEARCH).await.map_err(internal_error)?.is_some();
+    let configured = store.load(CREDENTIAL_NAME).await.map_err(internal_error)?.is_some();
     Ok(Json(CredentialStatus { configured }))
 }
 
@@ -54,13 +54,13 @@ async fn save(
     if api_key.is_empty() || !api_key.bytes().all(|byte| byte.is_ascii_graphic()) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
-    store.save(BRAVE_SEARCH, api_key).await.map_err(internal_error)?;
+    store.save(CREDENTIAL_NAME, api_key).await.map_err(internal_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn remove(State(store): State<Store>) -> Result<StatusCode, StatusCode> {
     let store = store.ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-    store.remove(BRAVE_SEARCH).await.map_err(internal_error)?;
+    store.remove(CREDENTIAL_NAME).await.map_err(internal_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

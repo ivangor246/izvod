@@ -148,6 +148,9 @@ assert request("GET", channels_url, 200) == [first, second], "Expected both crea
 
 channel_url = f"{channels_url}/{first['id']}"
 missing_url = f"{channels_url}/{second['id'] + 1}"
+request("POST", f"{channel_url}/web-search", 401, authenticated=False)
+request("POST", f"{missing_url}/web-search", 404)
+request("POST", f"{channel_url}/web-search", 503)
 schedule_url = f"{channel_url}/collection-schedule"
 manual = {"interval_minutes": None}
 hourly = {"interval_minutes": 60}

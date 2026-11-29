@@ -1083,6 +1083,8 @@ dependencies = [
  "jiff",
  "reqwest",
  "reqwest-ssrf-guard",
+ "serde",
+ "serde_json",
  "sqlx",
  "tokio",
  "zeroize",

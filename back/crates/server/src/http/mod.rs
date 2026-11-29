@@ -2,6 +2,7 @@ mod channels;
 mod credentials;
 mod owner_sessions;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
@@ -10,15 +11,21 @@ use axum::http::header::CACHE_CONTROL;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
+use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::postgres::{CredentialStore, Postgres};
 use izvod_adapters::rss::FeedClient;
 
-pub fn router(database: Postgres, feeds: FeedClient, credentials: Option<CredentialStore>) -> Router {
+pub fn router(
+    database: Postgres,
+    feeds: FeedClient,
+    credentials: Option<Arc<CredentialStore>>,
+    search: BraveSearch,
+) -> Router {
     Router::new()
         .route("/health", get(|| async { "ok\n" }))
         .route("/ready", get(ready))
         .with_state(database.clone())
-        .merge(channels::router(database.clone(), feeds))
+        .merge(channels::router(database.clone(), feeds, search))
         .merge(credentials::router(database.clone(), credentials))
         .merge(owner_sessions::router(database))
 }
