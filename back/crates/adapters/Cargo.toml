@@ -9,12 +9,14 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys"] }
+encoding_rs = "0.8.44"
 feed-rs = "3.1.0"
 form_urlencoded = "1.2.2"
 hex = "0.4.3"
 izvod-application = { path = "../application" }
 izvod-domain = { path = "../domain" }
 jiff = { version = "1.0.3", default-features = false, features = ["std"] }
+mime = "0.3.18"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "gzip"] }
 reqwest-ssrf-guard = "0.2.0"
 serde = { version = "1.0.229", features = ["derive"] }

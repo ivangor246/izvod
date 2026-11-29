@@ -11,8 +11,8 @@ use axum::middleware::{from_fn_with_state, map_response};
 use axum::routing::{delete, get, post};
 use axum::{Extension, Json, Router};
 use izvod_adapters::brave_search::BraveSearch;
+use izvod_adapters::documents::DocumentClient;
 use izvod_adapters::postgres::Postgres;
-use izvod_adapters::rss::FeedClient;
 use izvod_application::channels::ChannelStore;
 use izvod_application::owner_sessions::OwnerSessions;
 use izvod_domain::channels::{Channel, ChannelSettings};
@@ -51,14 +51,19 @@ impl From<Channel> for ChannelResponse {
     }
 }
 
-pub(super) fn router(database: Postgres, feeds: FeedClient, search: BraveSearch) -> Router {
+pub(super) fn router(database: Postgres, documents: DocumentClient, search: BraveSearch) -> Router {
     let sessions = OwnerSessions::new(database.clone());
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
         .route("/api/v1/channels/{id}", get(fetch).put(update))
-        .route(
-            "/api/v1/channels/{id}/web-search",
-            post(search::preview).layer(Extension(search)),
+        .merge(
+            Router::new()
+                .route("/api/v1/channels/{id}/web-search", post(search::preview))
+                .route(
+                    "/api/v1/channels/{id}/web-search/collect",
+                    post(search::collect).layer(Extension(documents.clone())),
+                )
+                .layer(Extension(search)),
         )
         .route(
             "/api/v1/channels/{id}/collection-schedule",
@@ -70,7 +75,7 @@ pub(super) fn router(database: Postgres, feeds: FeedClient, search: BraveSearch)
         .route("/api/v1/channels/{id}/rss-sources/{source_id}", delete(rss::remove))
         .route(
             "/api/v1/channels/{id}/rss-sources/{source_id}/entries",
-            get(rss::entries).post(rss::collect).layer(Extension(feeds)),
+            get(rss::entries).post(rss::collect).layer(Extension(documents)),
         )
         .route(
             "/api/v1/channels/{id}/evidence-policy",

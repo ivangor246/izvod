@@ -117,6 +117,16 @@ Only HTTP(S) links without embedded credentials are included. An empty search re
 The preview leaves the channel's material collection untouched. An unknown channel returns `404`, a missing master
 key or Brave credential returns `503`, and a failed provider request or invalid response returns `502`.
 
+`POST /api/v1/channels/{id}/web-search/collect` runs a fresh search and downloads articles from the first page
+(up to 20 results). It takes no body and uses the same owner session and credential as preview. The response can be
+`{"inserted":2,"skipped":1,"failed_urls":["https://example.org/unavailable"]}`. Skipped results are duplicate URLs
+within the page or materials already stored for this channel, including those collected through RSS.
+
+Each download uses the RSS network restrictions, 15-second timeout, and 4 MiB body limit. Supported media types are
+HTML, XHTML, and plain text. The server uses the declared HTTP charset or UTF-8 by default. It saves the page body
+with the search title and original result URL. HTML retains its source markup. A failed page leaves the remaining
+results eligible for collection. Each insert commits separately, so a retry skips previously saved articles.
+
 ### Collected materials
 
 `GET /api/v1/channels/{id}/materials` lists saved materials in descending ID order. Each item contains `id`,

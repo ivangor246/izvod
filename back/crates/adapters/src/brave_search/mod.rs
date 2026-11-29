@@ -57,7 +57,7 @@ impl BraveSearch {
         let Some(web) = web else {
             return Ok(Vec::new());
         };
-        Ok(web.results.into_iter().filter_map(WebResult::into_result).collect())
+        Ok(web.results.into_iter().take(20).filter_map(WebResult::into_result).collect())
     }
 }
 

@@ -3,7 +3,10 @@ use std::num::NonZeroU8;
 use anyhow::{Context, Result};
 use izvod_application::materials::{MaterialDetails, MaterialReader, MaterialSummary};
 use izvod_application::rss::collection::MaterialStore;
+use izvod_application::search::SearchResult;
+use izvod_application::search::collection::ArticleStore;
 use izvod_domain::rss::FeedEntry;
+use izvod_domain::web_url::WebUrl;
 use jiff::Timestamp;
 use sqlx::Row;
 use sqlx::postgres::PgRow;
@@ -73,6 +76,36 @@ impl MaterialReader for Postgres {
     }
 }
 
+impl ArticleStore for Postgres {
+    async fn has_article(&self, channel_id: i32, url: &WebUrl) -> Result<bool> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM izvod.materials
+             WHERE channel_id = $1 AND url_digest = sha256(convert_to($2, 'UTF8')))",
+        )
+        .bind(channel_id)
+        .bind(url.as_str())
+        .fetch_one(&self.pool)
+        .await
+        .context("Could not check for a collected article")
+    }
+
+    async fn insert_article(&self, channel_id: i32, hit: &SearchResult, body: String) -> Result<bool> {
+        let result = sqlx::query(
+            "INSERT INTO izvod.materials (channel_id, article_url, url_digest, title, body)
+             VALUES ($1, $2, sha256(convert_to($2, 'UTF8')), $3, $4)
+             ON CONFLICT (channel_id, url_digest) DO NOTHING",
+        )
+        .bind(channel_id)
+        .bind(hit.article_url.as_str())
+        .bind(hit.title.replace('\0', "�"))
+        .bind(body.replace('\0', "�"))
+        .execute(&self.pool)
+        .await
+        .context("Could not save collected web article")?;
+        Ok(result.rows_affected() == 1)
+    }
+}
+
 impl MaterialStore for Postgres {
     async fn save_entries(&self, channel_id: i32, source_id: i32, entries: &[FeedEntry]) -> Result<Option<u64>> {
         let mut urls = Vec::with_capacity(entries.len());
@@ -139,11 +172,32 @@ impl MaterialStore for Postgres {
 mod tests {
     use izvod_application::channels::ChannelStore;
     use izvod_application::rss::{AddSourceResult, RssSourceStore};
+    use izvod_application::search::collection::{ArticleReader, collect};
     use izvod_domain::channels::ChannelSettings;
     use izvod_domain::rss::FeedUrl;
 
     use super::*;
     use crate::rss::parse_feed;
+
+    struct FixtureArticles;
+
+    impl ArticleReader for FixtureArticles {
+        async fn read_article(&self, url: &WebUrl) -> Result<String> {
+            match url.as_str() {
+                "https://news.example/article" => Ok("Downloaded page".into()),
+                "https://news.example/unavailable" => anyhow::bail!("Page unavailable"),
+                _ => panic!("Existing material should skip download"),
+            }
+        }
+    }
+
+    fn hit(url: &str) -> SearchResult {
+        SearchResult {
+            article_url: WebUrl::parse(url).unwrap(),
+            title: "Search title".into(),
+            description: Some("Search snippet".into()),
+        }
+    }
 
     async fn subscribe(db: &Postgres, channel: i32, url: &str) -> Result<i32> {
         match db.add_source(channel, FeedUrl::parse(url).unwrap()).await? {
@@ -205,6 +259,29 @@ mod tests {
         assert_eq!(older[0].id, id);
         assert!(db.list_materials(channel, Some(id), limit).await?.unwrap().is_empty());
         assert!(db.list_materials(-1, None, limit).await?.is_none());
+
+        let article = "https://news.example/article";
+        let failed = "https://news.example/unavailable";
+        let hits = [hit(&material.summary.article_url), hit(failed), hit(article), hit(article)];
+        let report = collect(&db, &FixtureArticles, channel, &hits).await?;
+        assert_eq!((report.inserted, report.skipped), (1, 2));
+        assert_eq!(report.failed_urls, [failed]);
+        let repeated = collect(&db, &FixtureArticles, channel, &hits).await?;
+        assert_eq!((repeated.inserted, repeated.skipped), (0, 3));
+        let page = db.list_materials(channel, None, limit).await?.unwrap();
+        let saved = db.find_material(channel, page[0].id).await?.unwrap();
+        assert_eq!(saved.summary.article_url, article);
+        assert_eq!(saved.body.as_deref(), Some("Downloaded page"));
+        assert!(saved.feed_urls.is_empty());
+        assert!(!db.has_article(other, &hits[2].article_url).await?);
+
+        let xml = br#"<rss version="2.0"><channel><item><link>https://news.example/article</link>
+            <title>Later RSS title</title></item></channel></rss>"#;
+        let entries = parse_feed(&FeedUrl::parse(url).unwrap(), xml)?;
+        assert_eq!(db.save_entries(channel, second, &entries).await?, Some(0));
+        let saved = db.find_material(channel, page[0].id).await?.unwrap();
+        assert_eq!(saved.summary.title.as_deref(), Some("Search title"));
+        assert_eq!(saved.feed_urls, ["https://news.example/other"]);
         Ok(())
     }
 }

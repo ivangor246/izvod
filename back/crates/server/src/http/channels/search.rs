@@ -2,9 +2,11 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use izvod_adapters::brave_search::BraveSearch;
+use izvod_adapters::documents::DocumentClient;
 use izvod_adapters::postgres::Postgres;
 use izvod_application::channels::ChannelStore;
 use izvod_application::search::{SearchError, SearchResult, WebSearch};
+use izvod_application::search::collection;
 use serde::Serialize;
 
 use super::internal_error;
@@ -31,12 +33,41 @@ pub(super) async fn preview(
     Extension(search): Extension<BraveSearch>,
     Path(id): Path<i32>,
 ) -> Result<Json<Vec<ResultResponse>>, StatusCode> {
+    let results = channel_results(&database, &search, id).await?;
+    Ok(Json(results.into_iter().map(ResultResponse::from).collect()))
+}
+
+#[derive(Serialize)]
+pub(super) struct CollectionResponse {
+    inserted: usize,
+    skipped: usize,
+    failed_urls: Vec<String>,
+}
+
+pub(super) async fn collect(
+    State(database): State<Postgres>,
+    Extension(search): Extension<BraveSearch>,
+    Extension(documents): Extension<DocumentClient>,
+    Path(id): Path<i32>,
+) -> Result<Json<CollectionResponse>, StatusCode> {
+    let results = channel_results(&database, &search, id).await?;
+    let report = collection::collect(&database, &documents, id, &results)
+        .await
+        .map_err(internal_error)?;
+    Ok(Json(CollectionResponse {
+        inserted: report.inserted,
+        skipped: report.skipped,
+        failed_urls: report.failed_urls,
+    }))
+}
+
+async fn channel_results(database: &Postgres, search: &BraveSearch, id: i32) -> Result<Vec<SearchResult>, StatusCode> {
     let channel = database
         .find_channel(id)
         .await
         .map_err(internal_error)?
         .ok_or(StatusCode::NOT_FOUND)?;
-    let results = search
+    search
         .search(channel.settings.topic())
         .await
         .map_err(|error| match error {
@@ -46,6 +77,5 @@ pub(super) async fn preview(
                 tracing::warn!(channel_id = id, %error, "Channel web search failed");
                 StatusCode::BAD_GATEWAY
             }
-        })?;
-    Ok(Json(results.into_iter().map(ResultResponse::from).collect()))
+        })
 }
