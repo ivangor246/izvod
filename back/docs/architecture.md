@@ -35,6 +35,9 @@ preserves source markup, citation fragments, and the publication date when suppl
 
 Each material keeps its last saved assessment of relevance, timeliness, and reader interest. The assessment records
 the channel topic, provider, model, and time used for that request. These ratings guide editorial selection.
+Channels can opt into background assessment. Each server leases one unassessed material at a time in PostgreSQL.
+The model call runs outside the database transaction. A background result can only fill an empty assessment
+under its original, unexpired lease. A manual result saved during that call takes precedence.
 The evidence policy separately evaluates corroboration and contradictions before publication.
 
 Within a channel, RSS collection identifies a material by its exact normalized article URL, including query and

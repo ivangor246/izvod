@@ -46,6 +46,10 @@ impl ModelClient {
         })
     }
 
+    pub fn has_credential_store(&self) -> bool {
+        self.credentials.is_some()
+    }
+
     pub async fn probe(&self, selection: &ModelSelection) -> Result<(), ModelError> {
         self.chat(selection, ChatRequest::from_user("Reply with the single word OK."), 256)
             .await

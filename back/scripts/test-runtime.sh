@@ -210,6 +210,18 @@ assert request("GET", schedule_url, 200) == manual
 assert request("GET", f"{channels_url}/{second['id']}/web-search/schedule", 200) == manual
 assert request("PUT", search_schedule, 200, manual) == manual
 
+assessment_settings = f"{channel_url}/assessment-settings"
+disabled = {"enabled": False}
+enabled = {"enabled": True}
+request("GET", assessment_settings, 401, authenticated=False)
+request("PUT", assessment_settings, 401, enabled, authenticated=False)
+request("PUT", f"{missing_url}/assessment-settings", 404, enabled)
+assert request("GET", assessment_settings, 200) == disabled
+assert request("PUT", assessment_settings, 200, enabled) == enabled
+assert request("GET", assessment_settings, 200) == enabled
+assert request("GET", f"{channels_url}/{second['id']}/assessment-settings", 200) == disabled
+assert request("PUT", assessment_settings, 200, disabled) == disabled
+
 materials_url = f"{channel_url}/materials"
 request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
@@ -328,6 +340,16 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.channels DROP COLUMN auto_assess;
+        ALTER TABLE izvod.materials DROP COLUMN assessment_available_at;
+        DROP INDEX izvod.pending_material_assessments;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            'f9d5aa7d5468334850f1ea3b06820b380b95038418e170d95b9cc268395b57077b9e4e850129347a26b2b121804992cc',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT bool_and(NOT auto_assess) FROM izvod.channels'
+    database_true "SELECT to_regclass('izvod.pending_material_assessments') IS NOT NULL"
+
     database_query "ALTER TABLE izvod.materials DROP COLUMN assessment;
         INSERT INTO izvod.materials (channel_id, article_url, url_digest)
         SELECT min(id), 'https://example.org/baseline', sha256(convert_to('https://example.org/baseline', 'UTF8'))
@@ -552,6 +574,7 @@ db_address=$(compose port db 5432)
     cargo test --locked -p izvod-adapters --lib postgres:: -- --ignored
     cargo test --locked -p izvod-server scheduled_workers_collect_a_due_subscription_once -- --ignored
     cargo test --locked -p izvod-server scheduled_search_uses_the_channel_topic_once -- --ignored
+    cargo test --locked -p izvod-server assesses_pending_materials -- --ignored
 )
 expect_clean_stop_during_migration
 

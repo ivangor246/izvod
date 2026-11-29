@@ -187,6 +187,14 @@ GET returns `404` if the material has no saved assessment.
 A missing material or one outside the channel returns `404`. Model configuration and upstream errors use the same
 status codes as the model probe. An invalid assessment from the provider returns `502`.
 
+An owner can read or replace `/api/v1/channels/{id}/assessment-settings` with `GET` or `PUT`.
+The body is `{"enabled":true}` or `{"enabled":false}` (default). Enabling background assessment includes
+previously collected materials without an assessment. Each model call can consume provider quota.
+The worker starts when a model is selected. Cloud providers also require a master key and a saved provider key.
+Each server processes one material at a time, starting with the lowest eligible material ID. A failed attempt
+can retry after 15 minutes. An interrupted worker's lease expires after two minutes. Disabling the setting stops
+new claims and lets an in-progress assessment finish. Manual requests remain available.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

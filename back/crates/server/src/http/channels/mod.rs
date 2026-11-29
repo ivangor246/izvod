@@ -1,3 +1,4 @@
+mod assessment_settings;
 mod collection_schedule;
 mod evidence;
 mod materials;
@@ -79,6 +80,10 @@ pub(super) fn router(
         .route(
             "/api/v1/channels/{id}/web-search/schedule",
             schedule.layer(Extension(CollectionSource::WebSearch)),
+        )
+        .route(
+            "/api/v1/channels/{id}/assessment-settings",
+            get(assessment_settings::fetch).put(assessment_settings::update),
         )
         .route("/api/v1/channels/{id}/materials", get(materials::list))
         .route("/api/v1/channels/{id}/materials/{material_id}", get(materials::fetch))

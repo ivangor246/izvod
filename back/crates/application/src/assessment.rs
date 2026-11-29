@@ -84,6 +84,23 @@ pub async fn assess_and_save(
     channel_id: i32,
     material_id: i64,
 ) -> Result<MaterialAssessment, AssessmentError> {
+    let saved = evaluate(store, assessor, channel_id, material_id).await?;
+    if !store
+        .save_assessment(channel_id, material_id, &saved)
+        .await
+        .map_err(AssessmentError::Storage)?
+    {
+        return Err(AssessmentError::MissingMaterial);
+    }
+    Ok(saved.result)
+}
+
+pub async fn evaluate(
+    store: &(impl AssessmentStore + ModelSettingsStore),
+    assessor: &impl MaterialAssessor,
+    channel_id: i32,
+    material_id: i64,
+) -> Result<SavedAssessment, AssessmentError> {
     let article = store
         .assessment_input(channel_id, material_id)
         .await
@@ -100,19 +117,11 @@ pub async fn assess_and_save(
         .assess(&selection, article, assessed_at)
         .await
         .map_err(AssessmentError::Model)?;
-    let saved = SavedAssessment {
+    Ok(SavedAssessment {
         topic,
         provider: selection.provider.as_str().to_owned(),
         model: selection.model().to_owned(),
         assessed_at,
         result,
-    };
-    if !store
-        .save_assessment(channel_id, material_id, &saved)
-        .await
-        .map_err(AssessmentError::Storage)?
-    {
-        return Err(AssessmentError::MissingMaterial);
-    }
-    Ok(saved.result)
+    })
 }

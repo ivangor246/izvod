@@ -5,10 +5,12 @@ mod materials;
 mod model_settings;
 mod owner_sessions;
 mod rss;
+mod scheduled_assessments;
 mod scheduled_rss;
 mod scheduled_search;
 
 pub use credentials::CredentialStore;
+pub use scheduled_assessments::AssessmentLease;
 pub use scheduled_rss::FeedLease;
 pub use scheduled_search::SearchLease;
 
@@ -51,6 +53,9 @@ const INITIAL_SCHEMA_BEFORE_MODEL_SETTINGS: &str =
 const INITIAL_SCHEMA_BEFORE_MATERIAL_ASSESSMENTS: &str =
     "b4a956d4d0a512a5b16a956dee41c5ff5411411727c42bc3bf033508c7cc1ad547f7a2ec12e11771dca572e2db45bef0";
 
+const INITIAL_SCHEMA_BEFORE_AUTO_ASSESSMENT: &str =
+    "f9d5aa7d5468334850f1ea3b06820b380b95038418e170d95b9cc268395b57077b9e4e850129347a26b2b121804992cc";
+
 #[derive(Clone)]
 pub struct Postgres {
     pool: PgPool,
@@ -91,8 +96,9 @@ impl Postgres {
                     decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'),
                     decode($4, 'hex'), decode($5, 'hex'), decode($6, 'hex'),
                     decode($7, 'hex'), decode($8, 'hex'), decode($9, 'hex'),
-                    decode($10, 'hex'), decode($11, 'hex'), decode($12, 'hex'), decode($13, 'hex')))
-                OR (version = 2 AND checksum = decode($14, 'hex'))
+                    decode($10, 'hex'), decode($11, 'hex'), decode($12, 'hex'), decode($13, 'hex'),
+                    decode($14, 'hex')))
+                OR (version = 2 AND checksum = decode($15, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -108,6 +114,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_SEARCH_SCHEDULE)
         .bind(INITIAL_SCHEMA_BEFORE_MODEL_SETTINGS)
         .bind(INITIAL_SCHEMA_BEFORE_MATERIAL_ASSESSMENTS)
+        .bind(INITIAL_SCHEMA_BEFORE_AUTO_ASSESSMENT)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

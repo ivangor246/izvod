@@ -1,7 +1,7 @@
-mod collection_worker;
 mod http;
 mod owner;
 mod shutdown;
+mod workers;
 
 use std::env;
 use std::net::SocketAddr;
@@ -75,13 +75,13 @@ async fn run() -> Result<()> {
                 Err(error) => return Err(error).context("Invalid IZVOD_OLLAMA_URL"),
             };
             let models = ModelClient::new(&ollama_url, credentials.clone())?;
-            let app = http::router(database.clone(), documents.clone(), credentials, search, models);
+            let app = http::router(database.clone(), documents.clone(), credentials, search, models.clone());
             axum::serve(listener, app)
                 .with_graceful_shutdown(async move {
                     tokio::select! {
                         biased;
                         () = shutdown => {},
-                        () = collection_worker::run(database, documents, scheduled_search) => {},
+                        () = workers::run(database, documents, scheduled_search, models) => {},
                     }
                 })
                 .await

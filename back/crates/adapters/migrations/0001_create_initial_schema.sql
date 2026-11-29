@@ -40,6 +40,7 @@ ALTER TABLE izvod.channels
         CHECK (search_interval_minutes BETWEEN 1 AND 4294967295),
     ADD COLUMN IF NOT EXISTS search_last_attempt_at timestamptz,
     ADD COLUMN IF NOT EXISTS search_lease_until timestamptz,
+    ADD COLUMN IF NOT EXISTS auto_assess boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS auto_publish boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS evidence_mode text NOT NULL DEFAULT 'primary_or_corroborated'
         CHECK (evidence_mode IN ('primary_or_corroborated', 'two_independent_sources', 'minimum_score')),
@@ -72,7 +73,11 @@ CREATE TABLE IF NOT EXISTS izvod.materials (
 );
 
 ALTER TABLE izvod.materials
-    ADD COLUMN IF NOT EXISTS assessment jsonb CHECK (jsonb_typeof(assessment) = 'object');
+    ADD COLUMN IF NOT EXISTS assessment jsonb CHECK (jsonb_typeof(assessment) = 'object'),
+    ADD COLUMN IF NOT EXISTS assessment_available_at timestamptz;
+
+CREATE INDEX IF NOT EXISTS pending_material_assessments ON izvod.materials (channel_id, id)
+    WHERE assessment IS NULL;
 
 CREATE TABLE IF NOT EXISTS izvod.material_feeds (
     material_id bigint NOT NULL REFERENCES izvod.materials ON DELETE CASCADE,
