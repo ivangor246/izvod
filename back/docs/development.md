@@ -37,7 +37,7 @@ restores. Replacing it requires re-entering the saved credentials. RSS works wit
 
 Owner sessions can manage one key per integration at `/api/v1/integrations/{integration}/credential`.
 Use `brave-search` for Brave Search, `openai` for OpenAI, `anthropic` for Claude, `deepseek` for DeepSeek,
-and `yandex` for Yandex AI Studio. Each key is shared across channels.
+`yandex` for Yandex AI Studio, and `telegram` for the Telegram bot token. Each key is shared across channels.
 
 - `PUT` accepts `{"api_key":"..."}` and returns `204` after saving or replacing the key. Use a nonempty token
   containing printable ASCII characters without spaces. The request body limit is 8 KiB.
@@ -327,6 +327,24 @@ Both operations require an owner session and the latest positive version number.
 and an outdated version returns `409`. Changed edits and approvals also return `409` if the format or evidence
 snapshot has changed since generation. Generate a new revision to review the updated inputs. The owner may approve
 a current report that needs manual review, including one with contradictions. An approval records a decision only.
+
+### Telegram destination
+
+Store the bot token at `/api/v1/integrations/telegram/credential`. Add the bot as a channel administrator with
+permission to post messages. An owner can then link an Izvod channel with
+`PUT /api/v1/channels/{id}/telegram-destination`. Send `{"chat_id":"@channel_name"}` for a public channel
+or a negative JSON integer such as `{"chat_id":-1001234567890}` for a channel with a known ID.
+
+The server identifies the bot, resolves the channel, and checks the bot's membership using the
+[Telegram Bot API](https://core.telegram.org/bots/api#getchatmember). Success returns a `destination` object with
+`chat_id`, `title`, `bot_id`, and `verified_at`. The numeric chat ID survives username changes. Repeating PUT with
+the stored ID checks current permissions, including after replacing the bot token.
+
+GET reads the saved snapshot locally and returns `{"destination":null}` for an unlinked channel. DELETE clears the
+link and returns `204`. All three methods require an owner session and return `404` for an unknown Izvod channel.
+PUT returns `503` for a missing token or master key, `422` for a rejected token, invalid channel, or insufficient
+rights, and `502` for a Telegram service failure. A failed check preserves the previous link. If the saved destination
+changes during verification, PUT returns `409`.
 
 ## Runtime and migrations
 

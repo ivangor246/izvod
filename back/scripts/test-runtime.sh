@@ -118,7 +118,7 @@ def request(method, url, status, payload=None, authenticated=True):
             return json.load(response)
 
 integrations_url = f"http://{host}/api/v1/integrations"
-providers = ["brave-search", "openai", "anthropic", "deepseek", "yandex"]
+providers = ["brave-search", "telegram", "openai", "anthropic", "deepseek", "yandex"]
 for provider in providers:
     credential = f"{integrations_url}/{provider}/credential"
     key = {"api_key": f"fixture-{provider}-key"}
@@ -175,6 +175,18 @@ assert second == {"id": second["id"], "name": "Reviews", "topic": "Books"}
 assert request("GET", channels_url, 200) == [first, second], "Expected both created channels in ID order"
 
 channel_url = f"{channels_url}/{first['id']}"
+destination = f"{channel_url}/telegram-destination"
+for method, body in [("GET", None), ("PUT", {"chat_id": "@news"}), ("DELETE", None)]:
+    request(method, destination, 401, body, authenticated=False)
+    request(method, f"{channels_url}/-1/telegram-destination", 404, body)
+assert request("GET", destination, 200) == {"destination": None}
+request("PUT", destination, 503, {"chat_id": -10042})
+request("PUT", destination, 503, {"chat_id": "@news"})
+for invalid in [{}, {"chat_id": 0}, {"chat_id": "https://t.me/news"}, {"chat_id": "@bad/name"}, ["@news"]]:
+    request("PUT", destination, 422, invalid)
+request("DELETE", destination, 204)
+assert request("GET", destination, 200) == {"destination": None}
+
 missing_url = f"{channels_url}/{second['id'] + 1}"
 request("POST", f"{channel_url}/web-search", 401, authenticated=False)
 request("POST", f"{missing_url}/web-search", 404)
@@ -392,6 +404,13 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.channels DROP COLUMN telegram_destination;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            'd79452108f97717f2b9fceddf7a9a7a6ddb35f857f0175a7f8c7084a31019a7492d001279eb1ffdef7671c1d255f2481',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT bool_and(telegram_destination IS NULL) FROM izvod.channels'
+
     database_query "ALTER TABLE izvod.event_drafts DROP COLUMN owner_approved;
         UPDATE public._izvod_migrations SET checksum = decode(
             '4dedf35139c21a0084b5c4b829fe8ed90ff6313f2469acb3d34622cdb98574f0289c36a783c708c4bf5f6b5bdb94e3a3',

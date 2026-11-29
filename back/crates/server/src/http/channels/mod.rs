@@ -6,6 +6,7 @@ mod materials;
 mod publication;
 mod rss;
 mod search;
+mod telegram;
 
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
@@ -16,6 +17,7 @@ use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
 use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
+use izvod_adapters::telegram::Telegram;
 use izvod_application::channels::{ChannelStore, CollectionSource};
 use izvod_application::owner_sessions::OwnerSessions;
 use izvod_domain::channels::{Channel, ChannelSettings};
@@ -59,12 +61,20 @@ pub(super) fn router(
     documents: DocumentClient,
     search: BraveSearch,
     models: ModelClient,
+    bot: Telegram,
 ) -> Router {
     let sessions = OwnerSessions::new(database.clone());
     let schedule = get(collection_schedule::fetch).put(collection_schedule::update);
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
         .route("/api/v1/channels/{id}", get(fetch).put(update))
+        .route(
+            "/api/v1/channels/{id}/telegram-destination",
+            get(telegram::fetch)
+                .put(telegram::link)
+                .delete(telegram::unlink)
+                .layer(Extension(bot)),
+        )
         .merge(
             Router::new()
                 .route("/api/v1/channels/{id}/web-search", post(search::preview))

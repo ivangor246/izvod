@@ -40,6 +40,7 @@ ALTER TABLE izvod.channels
         CHECK (search_interval_minutes BETWEEN 1 AND 4294967295),
     ADD COLUMN IF NOT EXISTS search_last_attempt_at timestamptz,
     ADD COLUMN IF NOT EXISTS search_lease_until timestamptz,
+    ADD COLUMN IF NOT EXISTS telegram_destination jsonb CHECK (jsonb_typeof(telegram_destination) = 'object'),
     ADD COLUMN IF NOT EXISTS auto_classify boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS auto_assess boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS auto_publish boolean NOT NULL DEFAULT false,

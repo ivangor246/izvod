@@ -14,8 +14,9 @@ Keep provider types inside their adapters so a new search engine or publisher le
 
 Brave Search is the first search adapter. The `genai` adapter connects to OpenAI, Claude, DeepSeek, Alice AI through
 Yandex AI Studio, and Ollama. One provider and model selection applies to all channels. The owner can change it
-independently of the stored integration keys. The Telegram adapter delivers a single text
-post with source links.
+independently of the stored integration keys.
+The Telegram adapter verifies the bot and its posting rights before linking a channel.
+Each link stores the stable Telegram chat ID and the bot ID used for verification.
 
 ## Rust module layout
 

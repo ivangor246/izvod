@@ -9,3 +9,4 @@ pub mod model_settings;
 pub mod owner_sessions;
 pub mod rss;
 pub mod search;
+pub mod telegram;

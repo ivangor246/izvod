@@ -13,6 +13,7 @@ use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
 use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::{CredentialStore, Postgres};
+use izvod_adapters::telegram::Telegram;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::filter::LevelFilter;
@@ -75,7 +76,15 @@ async fn run() -> Result<()> {
                 Err(error) => return Err(error).context("Invalid IZVOD_OLLAMA_URL"),
             };
             let models = ModelClient::new(&ollama_url, credentials.clone())?;
-            let app = http::router(database.clone(), documents.clone(), credentials, search, models.clone());
+            let telegram = Telegram::new(credentials.clone())?;
+            let app = http::router(
+                database.clone(),
+                documents.clone(),
+                credentials,
+                search,
+                models.clone(),
+                telegram,
+            );
             axum::serve(listener, app)
                 .with_graceful_shutdown(async move {
                     tokio::select! {
