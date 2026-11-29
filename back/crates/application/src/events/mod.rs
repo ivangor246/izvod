@@ -1,3 +1,5 @@
+pub mod assignment;
+
 use std::future::Future;
 
 use anyhow::Result;

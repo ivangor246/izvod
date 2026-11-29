@@ -1,3 +1,5 @@
+mod assignment;
+
 use std::collections::HashMap;
 
 use anyhow::{Context, Result};
@@ -5,11 +7,29 @@ use izvod_application::events::{
     EventMaterial, EventMaterialReader, EventStore, ReviewedGroups, SaveEvents, SavedEvent,
 };
 use jiff::Timestamp;
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 
 use super::Postgres;
 
 const EVENT_MEMBERS: &str = "SELECT id FROM izvod.materials WHERE channel_id = $1 AND event_id = $2 ORDER BY id";
+
+// Serialize membership changes for one channel. Model requests run before this lock is taken.
+async fn lock_channel(connection: &mut PgConnection, channel_id: i32) -> Result<bool> {
+    let row = sqlx::query("SELECT id FROM izvod.channels WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(channel_id)
+        .fetch_optional(connection)
+        .await?;
+    Ok(row.is_some())
+}
+
+async fn create_event(connection: &mut PgConnection, channel_id: i32) -> Result<i64> {
+    Ok(
+        sqlx::query_scalar("INSERT INTO izvod.events (channel_id) VALUES ($1) RETURNING id")
+            .bind(channel_id)
+            .fetch_one(connection)
+            .await?,
+    )
+}
 
 impl EventMaterialReader for Postgres {
     async fn event_materials(&self, channel_id: i32, ids: &[i64]) -> Result<Vec<EventMaterial>> {
@@ -40,7 +60,9 @@ impl EventStore for Postgres {
     async fn save_events(&self, channel_id: i32, groups: &ReviewedGroups) -> Result<SaveEvents> {
         let ids: Vec<_> = groups.groups().iter().flatten().copied().collect();
         let mut tx = self.pool.begin().await?;
-        // Acquire overlapping batches in the same order before inspecting membership.
+        if !lock_channel(&mut tx, channel_id).await? {
+            return Ok(SaveEvents::MissingMaterial);
+        }
         let rows = sqlx::query_as::<_, (i64, Option<i64>)>(
             "SELECT id, event_id FROM izvod.materials WHERE channel_id = $1 AND id = ANY($2)
              ORDER BY id FOR NO KEY UPDATE",
@@ -68,10 +90,7 @@ impl EventStore for Postgres {
                 }
                 id
             } else {
-                let id: i64 = sqlx::query_scalar("INSERT INTO izvod.events (channel_id) VALUES ($1) RETURNING id")
-                    .bind(channel_id)
-                    .fetch_one(&mut *tx)
-                    .await?;
+                let id = create_event(&mut tx, channel_id).await?;
                 sqlx::query("UPDATE izvod.materials SET event_id = $1 WHERE channel_id = $2 AND id = ANY($3)")
                     .bind(id)
                     .bind(channel_id)

@@ -10,7 +10,7 @@ mod search;
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Extension, Json, Router};
 use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
@@ -85,6 +85,14 @@ pub(super) fn router(
         .route(
             "/api/v1/channels/{id}/assessment-settings",
             get(assessment_settings::fetch).put(assessment_settings::update),
+        )
+        .route(
+            "/api/v1/channels/{id}/events/{event_id}/materials/{material_id}",
+            put(events::attach),
+        )
+        .route(
+            "/api/v1/channels/{id}/materials/{material_id}/classify",
+            post(events::classify).layer(Extension(models.clone())),
         )
         .route("/api/v1/channels/{id}/events", post(events::save))
         .route("/api/v1/channels/{id}/events/{event_id}", get(events::fetch))

@@ -1,0 +1,194 @@
+use anyhow::Result;
+use izvod_application::events::assignment::{
+    Assignment, AssignmentStore, Candidate, Decision, MAX_CANDIDATES, MaterialEvent,
+};
+use sqlx::PgConnection;
+
+use super::{Postgres, create_event, lock_channel};
+
+async fn candidates(connection: &mut PgConnection, channel_id: i32) -> Result<Vec<Candidate>> {
+    let rows: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT e.id, latest.id FROM izvod.events e
+         CROSS JOIN LATERAL (
+             SELECT m.id FROM izvod.materials m WHERE m.channel_id = e.channel_id AND m.event_id = e.id
+             ORDER BY m.id DESC LIMIT 1
+         ) latest WHERE e.channel_id = $1 ORDER BY latest.id DESC LIMIT $2",
+    )
+    .bind(channel_id)
+    .bind(MAX_CANDIDATES as i64)
+    .fetch_all(connection)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(event_id, material_id)| Candidate { event_id, material_id })
+        .collect())
+}
+
+async fn material_event(connection: &mut PgConnection, channel_id: i32, material_id: i64) -> Result<MaterialEvent> {
+    let row =
+        sqlx::query_scalar::<_, Option<i64>>("SELECT event_id FROM izvod.materials WHERE channel_id = $1 AND id = $2")
+            .bind(channel_id)
+            .bind(material_id)
+            .fetch_optional(connection)
+            .await?;
+    Ok(match row {
+        None => MaterialEvent::Missing,
+        Some(Some(id)) => MaterialEvent::Assigned(id),
+        Some(None) => MaterialEvent::Unassigned,
+    })
+}
+
+impl AssignmentStore for Postgres {
+    async fn material_event(&self, channel_id: i32, material_id: i64) -> Result<MaterialEvent> {
+        material_event(&mut *self.pool.acquire().await?, channel_id, material_id).await
+    }
+
+    async fn candidates(&self, channel_id: i32) -> Result<Vec<Candidate>> {
+        candidates(&mut *self.pool.acquire().await?, channel_id).await
+    }
+
+    async fn assign(&self, channel_id: i32, material_id: i64, decision: Decision<'_>) -> Result<Assignment> {
+        let mut tx = self.pool.begin().await?;
+        if !lock_channel(&mut tx, channel_id).await? {
+            return Ok(Assignment::Missing);
+        }
+        if let Decision::Reviewed(id) = decision {
+            let exists: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT FROM izvod.events WHERE channel_id = $1 AND id = $2)")
+                    .bind(channel_id)
+                    .bind(id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+            if !exists {
+                return Ok(Assignment::Missing);
+            }
+        }
+        match material_event(&mut tx, channel_id, material_id).await? {
+            MaterialEvent::Missing => return Ok(Assignment::Missing),
+            MaterialEvent::Assigned(id) => {
+                return Ok(match decision {
+                    Decision::Reviewed(requested) if requested != id => Assignment::Conflict,
+                    _ => Assignment::Assigned(id),
+                });
+            }
+            MaterialEvent::Unassigned => {}
+        }
+        let id = match decision {
+            Decision::Reviewed(id) => id,
+            Decision::Matched {
+                event_id,
+                candidates: expected,
+            } => {
+                if candidates(&mut tx, channel_id).await? != expected {
+                    return Ok(Assignment::Conflict);
+                }
+                match event_id {
+                    Some(id) if expected.iter().any(|candidate| candidate.event_id == id) => id,
+                    Some(_) => return Ok(Assignment::Conflict),
+                    None => create_event(&mut tx, channel_id).await?,
+                }
+            }
+        };
+        sqlx::query("UPDATE izvod.materials SET event_id = $1 WHERE channel_id = $2 AND id = $3")
+            .bind(id)
+            .bind(channel_id)
+            .bind(material_id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(Assignment::Assigned(id))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use izvod_application::channels::ChannelStore;
+    use izvod_application::events::assignment::classify;
+    use izvod_application::events::{
+        EventGrouper, EventGrouping, EventMaterial, EventStore, ReviewedGroups, SaveEvents,
+    };
+    use izvod_application::model_settings::{ModelError, ModelSelection};
+    use izvod_domain::channels::ChannelSettings;
+
+    use super::*;
+
+    struct NoModelCall;
+
+    impl EventGrouper for NoModelCall {
+        async fn group(&self, _: &ModelSelection, _: Vec<EventMaterial>) -> Result<EventGrouping, ModelError> {
+            panic!("First-time creation and replay must not contact the model");
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "uses the isolated PostgreSQL database from make test-integration"]
+    async fn concurrent_membership_changes_preserve_owner_decisions() -> Result<()> {
+        let db = Postgres::connect().await?;
+        let channel = db.insert_channel(ChannelSettings::new("News", "Space")?).await?.id;
+        let other = db.insert_channel(ChannelSettings::new("Other", "Art")?).await?.id;
+        let mut ids: Vec<i64> = sqlx::query_scalar(
+            "INSERT INTO izvod.materials (channel_id, article_url, url_digest)
+             SELECT $1, url, sha256(convert_to(url, 'UTF8')) FROM
+                (SELECT 'https://example.org/' || n AS url FROM generate_series(1, 11) n) urls
+             RETURNING id",
+        )
+        .bind(channel)
+        .fetch_all(&db.pool)
+        .await?;
+        ids.sort_unstable();
+        let Assignment::Assigned(first) = classify(&db, &NoModelCall, channel, ids[0]).await.unwrap() else {
+            anyhow::bail!("Expected the first event");
+        };
+        assert_eq!(
+            classify(&db, &NoModelCall, channel, ids[0]).await.unwrap(),
+            Assignment::Assigned(first)
+        );
+        let initial = db.candidates(channel).await?;
+        let batch = ReviewedGroups::new(vec![vec![ids[1]]]).unwrap();
+        let SaveEvents::Saved { events, .. } = db.save_events(channel, &batch).await? else {
+            anyhow::bail!("Expected the second event");
+        };
+        let second = events[0].id;
+        let stale = Decision::Matched {
+            event_id: None,
+            candidates: &initial,
+        };
+        assert_eq!(db.assign(channel, ids[2], stale).await?, Assignment::Conflict);
+
+        let current = db.candidates(channel).await?;
+        let accepted = Decision::Matched {
+            event_id: Some(first),
+            candidates: &current,
+        };
+        assert_eq!(db.assign(channel, ids[2], accepted).await?, Assignment::Assigned(first));
+        let (a, b) = tokio::try_join!(
+            db.assign(channel, ids[3], Decision::Reviewed(first)),
+            db.assign(channel, ids[3], Decision::Reviewed(second)),
+        )?;
+        assert!(matches!(
+            (a, b),
+            (Assignment::Assigned(_), Assignment::Conflict) | (Assignment::Conflict, Assignment::Assigned(_))
+        ));
+        let winner = classify(&db, &NoModelCall, channel, ids[3]).await.unwrap();
+        let outdated = Decision::Matched {
+            event_id: None,
+            candidates: &initial,
+        };
+        assert_eq!(db.assign(channel, ids[3], outdated).await?, winner);
+        assert_eq!(
+            db.assign(other, ids[3], Decision::Reviewed(first)).await?,
+            Assignment::Missing
+        );
+
+        let groups = ids[4..].iter().map(|id| vec![*id]).collect();
+        let batch = ReviewedGroups::new(groups).unwrap();
+        db.save_events(channel, &batch).await?;
+        let recent = db.candidates(channel).await?;
+        assert_eq!(recent.len(), MAX_CANDIDATES);
+        assert_eq!(
+            recent.iter().map(|c| c.material_id).collect::<Vec<_>>(),
+            ids[4..].iter().rev().copied().collect::<Vec<_>>()
+        );
+        Ok(())
+    }
+}

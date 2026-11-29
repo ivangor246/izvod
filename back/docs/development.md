@@ -223,6 +223,24 @@ Invalid groups return `422`. An error leaves the entire batch unchanged.
 `GET /api/v1/channels/{id}/events/{event_id}` reads one saved event and its sorted material IDs.
 An unknown event or one in another channel returns `404`. Both endpoints require an owner session.
 
+### Adding a material to an event
+
+An owner can attach one material with an empty `PUT /api/v1/channels/{id}/events/{event_id}/materials/{material_id}`.
+It returns `200` with `{"event_id":4}`, including when repeated. A missing event or material in the requested channel
+returns `404`. A material assigned to another event returns `409`. The eight-material preview limit applies per request.
+An event can grow beyond eight members.
+
+An empty `POST /api/v1/channels/{id}/materials/{material_id}/classify` chooses and saves an event for the owner.
+The server takes the highest material ID from each saved event in the channel, then compares the article with at most
+seven representatives in descending material ID order. This favors recently collected reports. Older events outside
+this window can still receive materials by explicit attachment.
+
+A unique match joins the event. A singleton result creates a new event. If there are no candidates, the server creates
+the first event without calling the model. Classifying an assigned material returns its existing event without a call.
+Success returns the same membership object as explicit attachment. Multiple matching events return `409` for owner
+review. If the candidate list changes during inference, the server returns `409` and the owner can retry.
+A concurrent assignment of the material is preserved. Model errors use the grouping preview's status codes.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

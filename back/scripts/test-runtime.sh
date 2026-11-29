@@ -230,6 +230,12 @@ for invalid in [{}, {"material_ids": [1]}, {"material_ids": [2, 2]}, {"material_
     request("POST", preview_url, 422, invalid)
 
 events_url = f"{channel_url}/events"
+attach_url = f"{events_url}/1/materials/1"
+classify_url = f"{channel_url}/materials/1/classify"
+request("PUT", attach_url, 401, authenticated=False)
+request("POST", classify_url, 401, authenticated=False)
+request("PUT", attach_url, 404)
+request("POST", classify_url, 404)
 batch = {"groups": [[1]]}
 request("POST", events_url, 401, batch, authenticated=False)
 request("POST", events_url, 404, batch)

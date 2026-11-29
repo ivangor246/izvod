@@ -47,6 +47,10 @@ uncertain matches separate. The application checks that every selected material 
 The owner can save reviewed groups as channel events. Each material belongs to at most one event in its own channel.
 Saving a batch is atomic. Repeating the same grouping reuses the event IDs. Source URLs stay with the materials.
 
+An incoming article can join an existing event by owner choice or model comparison with recent representatives.
+The server groups the incoming article and one representative per candidate in one model call. Only its own group
+determines the assignment. Membership writes serialize per channel and recheck the candidates after inference.
+
 Within a channel, RSS collection identifies a material by its exact normalized article URL, including query and
 fragment. It keeps the first collected version and records each contributing feed URL. Removing a subscription
 preserves these records. Collecting the same URL in another channel creates a separate material.
