@@ -17,6 +17,9 @@ Opening publication settings loads the selected channel's current values. Saving
 The schedule editor reads and replaces the weekly times and their time zone in a separate request. The server
 validates time zone names against PostgreSQL.
 
+The Telegram editor reads the saved destination when opened. Linking or rechecking asks the server to verify posting
+rights. Rechecking uses the stored numeric chat ID. Unlinking clears the destination for that Izvod channel.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

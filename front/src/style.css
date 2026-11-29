@@ -135,6 +135,8 @@ figcaption a { text-decoration: underline; text-underline-offset: .2em; }
 .channel-editor .check-field { display: flex; align-items: baseline; gap: .65rem; }
 .check-field input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 .field-help { color: var(--muted); font-size: .875rem; }
+.destination-summary { margin-block: 1rem; overflow-wrap: anywhere; }
+.destination-summary h3 { font-size: .875rem; }
 .save-notice { margin-bottom: 1rem; }
 .editor-actions { justify-content: flex-end; margin-top: 1.25rem; }
 .empty { border-block: 1px solid var(--line); padding: 2rem 0; }

@@ -21,6 +21,13 @@ export interface PublicationSchedule {
   slots: WeeklySlot[]
 }
 
+export interface TelegramDestination {
+  chat_id: number
+  title: string
+  bot_id: number
+  verified_at: string
+}
+
 type PublicationUpdate = Omit<PublicationSettings, 'auto_publish'> & { auto_publish?: boolean }
 
 export class ApiError extends Error {
@@ -55,9 +62,9 @@ async function loadSettings<T>(path: string, signal: AbortSignal): Promise<T> {
   return response.json()
 }
 
-function putSettings(path: string, settings: object) {
+function putSettings(path: string, settings: object, timeoutMs = 15_000) {
   return request(path, {
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeoutMs),
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings),
@@ -78,6 +85,19 @@ export function publicationSchedule(id: number, signal: AbortSignal) {
 
 export function savePublicationSchedule(id: number, schedule: PublicationSchedule) {
   return putSettings(`channels/${id}/publication-schedule`, schedule)
+}
+
+export function telegramDestination(id: number, signal: AbortSignal) {
+  return loadSettings<{ destination: TelegramDestination | null }>(`channels/${id}/telegram-destination`, signal)
+}
+
+export function linkTelegramDestination(id: number, chat: string | number) {
+  // Verification can make three consecutive 15-second Telegram requests.
+  return putSettings(`channels/${id}/telegram-destination`, { chat_id: chat }, 60_000)
+}
+
+export function unlinkTelegramDestination(id: number) {
+  return request(`channels/${id}/telegram-destination`, { method: 'DELETE', signal: AbortSignal.timeout(15_000) })
 }
 
 export function signIn(password: string) {

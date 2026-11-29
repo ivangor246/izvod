@@ -11,14 +11,14 @@ export interface SettingsEditorProps {
   onSaved: () => void
 }
 
-type State<T> = { phase: 'loading' | 'failed' | 'uncertain' } | { phase: 'ready'; value: T }
+type State<T> = { phase: 'loading' | 'failed' | 'uncertain' | 'conflict' } | { phase: 'ready'; value: T }
 
 export type SaveSettings = (write: () => Promise<Response>) => Promise<void>
 
 interface Props<T> extends SettingsEditorProps {
   title: string
   load: (id: number, signal: AbortSignal) => Promise<T>
-  rejection: string
+  rejection: string | ((status: number) => string | undefined)
   children: (value: T, save: SaveSettings, saving: boolean) => ReactNode
 }
 
@@ -27,7 +27,7 @@ export function SettingsDialog<T>(props: Props<T>) {
   const [state, setState] = useState<State<T>>({ phase: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [rejected, setRejected] = useState(false)
+  const [rejected, setRejected] = useState<string>()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,13 +48,17 @@ export function SettingsDialog<T>(props: Props<T>) {
   async function save(write: () => Promise<Response>) {
     if (saving) return
     setSaving(true)
-    setRejected(false)
+    setRejected(undefined)
     try {
       await write()
       onSaved()
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 401) onExpired()
-      else if (failure instanceof ApiError && [413, 422].includes(failure.status)) setRejected(true)
+      const status = failure instanceof ApiError ? failure.status : 0
+      if (status === 401) return onExpired()
+      if (status === 409) return setState({ phase: 'conflict' })
+      const message = typeof rejection === 'function' ? rejection(status) :
+        [413, 422].includes(status) ? rejection : undefined
+      if (message) setRejected(message)
       else setState({ phase: 'uncertain' })
     } finally {
       setSaving(false)
@@ -69,20 +73,21 @@ export function SettingsDialog<T>(props: Props<T>) {
   return (
     <EditorDialog title={`${title} · ${channel.name}`} busy={saving} onClose={onClose}>
       {state.phase === 'ready' ? (
-        <div onInput={() => setRejected(false)}>
-          {rejected && <p role="alert" className="error">{rejection}</p>}
+        <div onInput={() => setRejected(undefined)}>
+          {rejected && <p role="alert" className="error">{rejected}</p>}
           {children(state.value, save, saving)}
         </div>
       ) : (
         <>
           {state.phase === 'loading' ? <p role="status">{t.loadingSettings}</p> :
             <p role="alert" className="error">
-              {state.phase === 'uncertain' ? t.uncertainSettings : t.loadSettingsFailed}
+              {state.phase === 'failed' ? t.loadSettingsFailed :
+                state.phase === 'conflict' ? t.settingsChanged : t.uncertainSettings}
             </p>}
           <div className="editor-actions">
             <button type="button" className="secondary" onClick={onClose}>{t.cancel}</button>
             {state.phase !== 'loading' && <button className="primary" onClick={reload}>
-              {state.phase === 'uncertain' ? t.checkSettings : t.retry}
+              {state.phase === 'failed' ? t.retry : t.checkSettings}
             </button>}
           </div>
         </>

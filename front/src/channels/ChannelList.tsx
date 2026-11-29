@@ -4,6 +4,16 @@ import type { Messages } from '../copy'
 import { ChannelEditor } from './ChannelEditor'
 import { PublicationEditor } from './PublicationEditor'
 import { ScheduleEditor } from './ScheduleEditor'
+import { TelegramEditor } from './TelegramEditor'
+
+const settingsEditors = {
+  publication: { component: PublicationEditor, notice: 'settingsSaved' },
+  schedule: { component: ScheduleEditor, notice: 'scheduleSaved' },
+  telegram: { component: TelegramEditor, notice: 'destinationSaved' },
+} as const
+
+type SettingsKind = keyof typeof settingsEditors
+type Notice = (typeof settingsEditors)[SettingsKind]['notice']
 
 interface Props {
   channels: Channel[]
@@ -14,16 +24,18 @@ interface Props {
 }
 
 export function ChannelList({ channels, t, onSaved, onExpired, onReload }: Props) {
-  type Editor = { kind: 'channel'; channel?: Channel } | { kind: 'publication' | 'schedule'; channel: Channel }
+  type Editor = { kind: 'channel'; channel?: Channel } | { kind: SettingsKind; channel: Channel }
   const [editor, setEditor] = useState<Editor | null>(null)
-  const [notice, setNotice] = useState<{ channel: string; message: 'settingsSaved' | 'scheduleSaved' } | null>(null)
+  const [notice, setNotice] = useState<{ channel: string; message: Notice } | null>(null)
 
   function open(next: Editor) {
     setNotice(null)
     setEditor(next)
   }
 
-  const SettingsEditor = editor?.kind === 'schedule' ? ScheduleEditor : PublicationEditor
+  const settings = editor && editor.kind !== 'channel'
+    ? { ...settingsEditors[editor.kind], channel: editor.channel }
+    : null
 
   return (
     <main className="content">
@@ -50,6 +62,8 @@ export function ChannelList({ channels, t, onSaved, onExpired, onReload }: Props
                     onClick={() => open({ kind: 'publication', channel })}>{t.configure}</button>
                   <button className="channel-link" aria-label={`${t.schedule}: ${channel.name}`}
                     onClick={() => open({ kind: 'schedule', channel })}>{t.schedule}</button>
+                  <button className="channel-link" aria-label={`${t.telegram}: ${channel.name}`}
+                    onClick={() => open({ kind: 'telegram', channel })}>{t.telegram}</button>
                 </div></td>
               </tr>
             ))}</tbody>
@@ -57,11 +71,10 @@ export function ChannelList({ channels, t, onSaved, onExpired, onReload }: Props
       {editor?.kind === 'channel' && <ChannelEditor channel={editor.channel} t={t}
         onReload={onReload}
         onSaved={saved => { onSaved(saved); setEditor(null) }} onExpired={onExpired} onClose={() => setEditor(null)} />}
-      {editor && editor.kind !== 'channel' &&
-        <SettingsEditor channel={editor.channel} t={t} onExpired={onExpired} onClose={() => setEditor(null)}
+      {settings &&
+        <settings.component channel={settings.channel} t={t} onExpired={onExpired} onClose={() => setEditor(null)}
           onSaved={() => {
-            const message = editor.kind === 'schedule' ? 'scheduleSaved' : 'settingsSaved'
-            setNotice({ channel: editor.channel.name, message })
+            setNotice({ channel: settings.channel.name, message: settings.notice })
             setEditor(null)
           }} />}
     </main>
