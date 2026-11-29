@@ -128,7 +128,10 @@ figcaption a { text-decoration: underline; text-underline-offset: .2em; }
 .editor-dialog::backdrop { background: rgb(18 22 19 / .55); }
 .editor-dialog label { margin-top: 1rem; }
 .integration-picker { display: grid; gap: .4rem; margin-bottom: 1rem; }
-.integration-picker select { width: 100%; border: 1px solid var(--line); background: var(--field); }
+.integration-picker select, #model-provider { width: 100%; border: 1px solid var(--line); background: var(--field); }
+.model-summary { margin-block: .75rem; overflow-wrap: anywhere; }
+.model-probe { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.model-probe button { margin-block: .5rem; }
 .editor-dialog input, .editor-dialog textarea {
   width: 100%; padding: .65rem; border: 1px solid var(--line); background: var(--field);
 }

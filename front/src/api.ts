@@ -100,15 +100,39 @@ export function unlinkTelegramDestination(id: number) {
   return request(`channels/${id}/telegram-destination`, { method: 'DELETE', signal: AbortSignal.timeout(15_000) })
 }
 
-export const integrations = {
-  telegram: 'Telegram',
-  'brave-search': 'Brave Search',
+const cloudProviders = {
   openai: 'OpenAI',
   anthropic: 'Anthropic',
   deepseek: 'DeepSeek',
   yandex: 'Yandex AI Studio',
 } as const
 
+export const modelProviders = { ...cloudProviders, ollama: 'Ollama' }
+export type ModelProvider = keyof typeof modelProviders
+export interface ModelSelection {
+  provider: ModelProvider
+  model: string
+}
+
+export function modelSelection(signal: AbortSignal) {
+  return loadSettings<ModelSelection | null>('settings/model', signal)
+}
+
+export async function saveModel(selection: ModelSelection): Promise<ModelSelection> {
+  const response = await putSettings('settings/model', selection)
+  return response.json()
+}
+
+export function clearModel() {
+  return request('settings/model', { method: 'DELETE', signal: AbortSignal.timeout(15_000) })
+}
+
+export function probeModel() {
+  // Allow the server's 60-second probe to finish.
+  return request('settings/model/test', { method: 'POST', signal: AbortSignal.timeout(70_000) })
+}
+
+export const integrations = { telegram: 'Telegram', 'brave-search': 'Brave Search', ...cloudProviders }
 export type Integration = keyof typeof integrations
 
 export function credentialStatus(integration: Integration, signal: AbortSignal) {

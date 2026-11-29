@@ -22,6 +22,10 @@ After [setting the server master key](back/docs/development.md#integration-crede
 to manage the shared Telegram bot token, search key, and AI provider keys. Grant the bot posting rights in the target
 channel, then choose **Telegram** in the channel list to link it by username or numeric ID.
 
+Open **AI model** to choose the provider and model ID for all channels. Save the selection, then use
+**Test saved model** to send a short request. For local models, see
+[Ollama setup](back/docs/development.md#model-selection).
+
 ## Run locally
 
 With Docker Compose and Make installed, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`.

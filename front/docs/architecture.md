@@ -24,6 +24,10 @@ Integration credentials are managed from the workspace header. Selecting an inte
 status. The password field is cleared on submission, on switching integrations, and on closing the dialog.
 After an interrupted replacement, checking the status reveals only whether a key is stored.
 
+The model editor reads the deployment-wide selection on opening and uses the saved response after an update.
+The owner can clear the selection or explicitly probe the saved model. Editing either field disables the probe
+until the form matches the saved selection again.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.
