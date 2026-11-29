@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ApiError, type Channel } from '../api'
 import type { Messages } from '../copy'
-import { EditorDialog } from './EditorDialog'
+import { EditorDialog } from '../components/EditorDialog'
 
 export interface SettingsEditorProps {
   channel: Channel

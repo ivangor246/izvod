@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, channels, signOut, type Channel } from './api'
 import { ChannelList } from './channels/ChannelList'
+import { IntegrationKeys } from './integrations/IntegrationKeys'
 import { SignIn } from './SignIn'
 import { usePreferences, type Theme } from './preferences'
 import type { Language } from './copy'
@@ -84,7 +85,10 @@ export function App() {
             </select>
           </label>
           {workspace.view === 'channels' &&
-            <button className="secondary" onClick={leave} disabled={signingOut}>{t.signOut}</button>}
+            <>
+              <IntegrationKeys t={t} onExpired={showSignIn} />
+              <button className="secondary" onClick={leave} disabled={signingOut}>{t.signOut}</button>
+            </>}
         </div>
       </header>
       {workspace.view === 'signIn' && <SignIn t={t} onSuccess={reload} />}

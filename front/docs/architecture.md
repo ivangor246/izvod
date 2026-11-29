@@ -20,6 +20,10 @@ validates time zone names against PostgreSQL.
 The Telegram editor reads the saved destination when opened. Linking or rechecking asks the server to verify posting
 rights. Rechecking uses the stored numeric chat ID. Unlinking clears the destination for that Izvod channel.
 
+Integration credentials are managed from the workspace header. Selecting an integration requests its configured
+status. The password field is cleared on submission, on switching integrations, and on closing the dialog.
+After an interrupted replacement, checking the status reveals only whether a key is stored.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

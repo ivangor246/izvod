@@ -121,18 +121,20 @@ figcaption a { text-decoration: underline; text-underline-offset: .2em; }
 .schedule-row select { display: block; width: 100%; min-height: 2.8rem; border: 1px solid var(--line); }
 .schedule-row .channel-link { margin-bottom: .65rem; }
 .schedule-empty, .add-slot { margin-top: 1rem; }
-.channel-editor {
+.editor-dialog {
   margin: auto; width: min(31rem, 92vw); max-height: 90dvh; overflow: auto;
   padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid var(--line); background: var(--paper); color: var(--ink);
 }
-.channel-editor::backdrop { background: rgb(18 22 19 / .55); }
-.channel-editor label { margin-top: 1rem; }
-.channel-editor input, .channel-editor textarea {
+.editor-dialog::backdrop { background: rgb(18 22 19 / .55); }
+.editor-dialog label { margin-top: 1rem; }
+.integration-picker { display: grid; gap: .4rem; margin-bottom: 1rem; }
+.integration-picker select { width: 100%; border: 1px solid var(--line); background: var(--field); }
+.editor-dialog input, .editor-dialog textarea {
   width: 100%; padding: .65rem; border: 1px solid var(--line); background: var(--field);
 }
-.channel-editor textarea { resize: vertical; }
-.channel-editor h2, .save-notice { overflow-wrap: anywhere; }
-.channel-editor .check-field { display: flex; align-items: baseline; gap: .65rem; }
+.editor-dialog textarea { resize: vertical; }
+.editor-dialog h2, .save-notice { overflow-wrap: anywhere; }
+.editor-dialog .check-field { display: flex; align-items: baseline; gap: .65rem; }
 .check-field input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 .field-help { color: var(--muted); font-size: .875rem; }
 .destination-summary { margin-block: 1rem; overflow-wrap: anywhere; }

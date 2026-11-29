@@ -20,7 +20,7 @@ export function EditorDialog({ title, busy, onClose, children }: Props) {
   }, [])
 
   return (
-    <dialog ref={dialog} className="channel-editor" aria-labelledby="editor-title"
+    <dialog ref={dialog} className="editor-dialog" aria-labelledby="editor-title"
       onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
       <h2 id="editor-title">{title}</h2>
       {children}

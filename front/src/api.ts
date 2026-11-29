@@ -100,6 +100,29 @@ export function unlinkTelegramDestination(id: number) {
   return request(`channels/${id}/telegram-destination`, { method: 'DELETE', signal: AbortSignal.timeout(15_000) })
 }
 
+export const integrations = {
+  telegram: 'Telegram',
+  'brave-search': 'Brave Search',
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  deepseek: 'DeepSeek',
+  yandex: 'Yandex AI Studio',
+} as const
+
+export type Integration = keyof typeof integrations
+
+export function credentialStatus(integration: Integration, signal: AbortSignal) {
+  return loadSettings<{ configured: boolean }>(`integrations/${integration}/credential`, signal)
+}
+
+export function saveCredential(integration: Integration, key: string) {
+  return putSettings(`integrations/${integration}/credential`, { api_key: key })
+}
+
+export function removeCredential(integration: Integration) {
+  return request(`integrations/${integration}/credential`, { method: 'DELETE', signal: AbortSignal.timeout(15_000) })
+}
+
 export function signIn(password: string) {
   return request('auth/session', {
     method: 'POST',

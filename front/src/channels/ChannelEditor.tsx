@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { ApiError, saveChannel, type Channel } from '../api'
 import type { Messages } from '../copy'
-import { EditorDialog } from './EditorDialog'
+import { EditorDialog } from '../components/EditorDialog'
 import { trimChannelField } from './fields'
 
 interface Props {
