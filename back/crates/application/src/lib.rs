@@ -1,5 +1,6 @@
 //! Use cases and the interfaces they require.
 
+pub mod assessment;
 pub mod channels;
 pub mod credentials;
 pub mod materials;

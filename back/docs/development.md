@@ -169,6 +169,18 @@ An empty page returns `[]`. Invalid pagination parameters return `400`.
 source HTML. Feed URLs remain available after removing a subscription. Both endpoints require an owner session
 and return `404` for a missing channel or a material outside the requested channel.
 
+### Material assessment
+
+`POST /api/v1/channels/{id}/materials/{material_id}/assessment` takes an empty body and requires an owner session.
+Each call sends the channel topic, current time, publication date (when known), up to 1 KiB of title and the first
+16 KiB of article text to the selected model. For HTML, the server extracts text from the first article, main
+element, or body, in that order. Cloud models receive this data through the provider's API.
+The response contains `relevance`, `timeliness`, `interest` (each `low`, `medium`, `high`, or `unknown`)
+and a short `reason`. The preview is returned directly. Repeating it requests a fresh assessment.
+
+A missing material or one outside the channel returns `404`. Model configuration and upstream errors use the same
+status codes as the model probe. An invalid assessment from the provider returns `502`.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

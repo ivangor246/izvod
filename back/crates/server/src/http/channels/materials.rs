@@ -1,14 +1,17 @@
 use std::num::NonZeroU8;
 
-use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
+use axum::{Extension, Json};
+use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
+use izvod_application::assessment::{self, AssessmentError, MaterialAssessment};
 use izvod_application::materials::{MaterialReader, MaterialSummary};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::internal_error;
+use crate::http::model_settings::model_error;
 
 #[derive(Deserialize)]
 pub(super) struct Page {
@@ -83,6 +86,22 @@ pub(super) async fn fetch(
         collected_at: material.collected_at,
         feed_urls: material.feed_urls,
     }))
+}
+
+pub(super) async fn assess(
+    State(database): State<Postgres>,
+    Extension(models): Extension<ModelClient>,
+    Path((channel_id, material_id)): Path<(i32, i64)>,
+) -> Result<Json<MaterialAssessment>, StatusCode> {
+    assessment::preview(&database, &models, channel_id, material_id)
+        .await
+        .map(Json)
+        .map_err(|error| match error {
+            AssessmentError::MissingMaterial => StatusCode::NOT_FOUND,
+            AssessmentError::MissingModel => StatusCode::CONFLICT,
+            AssessmentError::Storage(error) => internal_error(error),
+            AssessmentError::Model(error) => model_error(error),
+        })
 }
 
 #[cfg(test)]

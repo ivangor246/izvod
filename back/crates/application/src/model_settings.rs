@@ -57,6 +57,14 @@ impl ModelSelection {
     }
 }
 
+#[derive(Debug)]
+pub enum ModelError {
+    MissingCredential,
+    Storage(anyhow::Error),
+    InvalidModel,
+    Provider,
+}
+
 pub trait ModelSettingsStore {
     fn model_selection(&self) -> impl Future<Output = Result<Option<ModelSelection>>> + Send;
     fn set_model_selection(&self, selection: &ModelSelection) -> impl Future<Output = Result<()>> + Send;

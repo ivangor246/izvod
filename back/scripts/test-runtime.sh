@@ -215,6 +215,8 @@ request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
 assert request("GET", materials_url, 200) == []
 request("GET", f"{missing_url}/materials", 404)
+request("POST", f"{materials_url}/1/assessment", 401, authenticated=False)
+request("POST", f"{materials_url}/1/assessment", 404)
 request("GET", f"{materials_url}/1", 404)
 request("GET", f"{materials_url}?limit=101", 400)
 settings_url = f"{channel_url}/publication-settings"

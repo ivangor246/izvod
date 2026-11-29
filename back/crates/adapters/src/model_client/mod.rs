@@ -1,3 +1,5 @@
+mod assessment;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -6,7 +8,7 @@ use genai::adapter::AdapterKind;
 use genai::chat::{ChatOptions, ChatRequest};
 use genai::resolver::{AuthData, Endpoint};
 use genai::{Client, ModelIden, ServiceTarget};
-use izvod_application::model_settings::{ModelProvider, ModelSelection};
+use izvod_application::model_settings::{ModelError, ModelProvider, ModelSelection};
 use reqwest::{Url, redirect};
 
 use crate::postgres::CredentialStore;
@@ -16,14 +18,6 @@ pub struct ModelClient {
     client: Client,
     ollama: Endpoint,
     credentials: Option<Arc<CredentialStore>>,
-}
-
-#[derive(Debug)]
-pub enum ProbeError {
-    MissingCredential,
-    Storage(anyhow::Error),
-    InvalidModel,
-    Provider,
 }
 
 impl ModelClient {
@@ -52,40 +46,50 @@ impl ModelClient {
         })
     }
 
-    pub async fn probe(&self, selection: &ModelSelection) -> Result<(), ProbeError> {
+    pub async fn probe(&self, selection: &ModelSelection) -> Result<(), ModelError> {
+        self.chat(selection, ChatRequest::from_user("Reply with the single word OK."), 256)
+            .await
+            .map(|_| ())
+    }
+
+    async fn chat(
+        &self,
+        selection: &ModelSelection,
+        request: ChatRequest,
+        max_tokens: u32,
+    ) -> Result<String, ModelError> {
         let auth = match selection.provider.credential() {
             Some(id) => {
-                let store = self.credentials.as_ref().ok_or(ProbeError::MissingCredential)?;
+                let store = self.credentials.as_ref().ok_or(ModelError::MissingCredential)?;
                 let key = store
                     .load(id)
                     .await
-                    .map_err(ProbeError::Storage)?
-                    .ok_or(ProbeError::MissingCredential)?;
+                    .map_err(ModelError::Storage)?
+                    .ok_or(ModelError::MissingCredential)?;
                 AuthData::from_single(
                     std::str::from_utf8(&key)
                         .context("Invalid stored model key")
-                        .map_err(ProbeError::Storage)?,
+                        .map_err(ModelError::Storage)?,
                 )
             }
             None => AuthData::None,
         };
         let (target, options) = self.target(selection, auth)?;
-        let request = ChatRequest::from_user("Reply with the single word OK.");
+        let options = options.with_max_tokens(max_tokens);
         let response = self
             .client
             .exec_chat(target, request, Some(&options))
             .await
-            .map_err(|_| ProbeError::Provider)?;
+            .map_err(|_| ModelError::Provider)?;
         response
-            .first_text()
+            .into_first_text()
             .filter(|s| !s.trim().is_empty())
-            .map(|_| ())
-            .ok_or(ProbeError::Provider)
+            .ok_or(ModelError::Provider)
     }
 
-    fn target(&self, selection: &ModelSelection, auth: AuthData) -> Result<(ServiceTarget, ChatOptions), ProbeError> {
+    fn target(&self, selection: &ModelSelection, auth: AuthData) -> Result<(ServiceTarget, ChatOptions), ModelError> {
         let model = selection.model();
-        let mut options = ChatOptions::default().with_max_tokens(256);
+        let mut options = ChatOptions::default();
         let (kind, endpoint) = match selection.provider {
             ModelProvider::OpenAi => {
                 let kind = match AdapterKind::from_model(model) {
@@ -107,7 +111,7 @@ impl ModelClient {
                     .strip_prefix("gpt://")
                     .and_then(|id| id.split_once('/'))
                     .filter(|(folder, name)| !folder.is_empty() && !name.is_empty())
-                    .ok_or(ProbeError::InvalidModel)?;
+                    .ok_or(ModelError::InvalidModel)?;
                 options = options.with_extra_headers(("OpenAI-Project", folder));
                 (
                     AdapterKind::OpenAI,

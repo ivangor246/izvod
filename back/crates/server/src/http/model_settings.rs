@@ -3,9 +3,9 @@ use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use izvod_adapters::model_client::{ModelClient, ProbeError};
+use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
-use izvod_application::model_settings::{ModelSelection, ModelSettingsStore};
+use izvod_application::model_settings::{ModelError, ModelSelection, ModelSettingsStore};
 use izvod_application::owner_sessions::OwnerSessions;
 use serde::{Deserialize, Serialize};
 
@@ -44,13 +44,17 @@ async fn probe(State((database, models)): State<(Postgres, ModelClient)>) -> Res
         .await
         .map_err(internal_error)?
         .ok_or(StatusCode::CONFLICT)?;
-    models.probe(&selection).await.map_err(|error| match error {
-        ProbeError::MissingCredential => StatusCode::SERVICE_UNAVAILABLE,
-        ProbeError::InvalidModel => StatusCode::UNPROCESSABLE_ENTITY,
-        ProbeError::Provider => StatusCode::BAD_GATEWAY,
-        ProbeError::Storage(error) => internal_error(error),
-    })?;
+    models.probe(&selection).await.map_err(model_error)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub(super) fn model_error(error: ModelError) -> StatusCode {
+    match error {
+        ModelError::MissingCredential => StatusCode::SERVICE_UNAVAILABLE,
+        ModelError::InvalidModel => StatusCode::UNPROCESSABLE_ENTITY,
+        ModelError::Provider => StatusCode::BAD_GATEWAY,
+        ModelError::Storage(error) => internal_error(error),
+    }
 }
 
 async fn fetch(State(database): State<Postgres>) -> Result<Json<Option<ModelBody>>, StatusCode> {

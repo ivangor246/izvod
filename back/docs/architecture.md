@@ -33,6 +33,9 @@ The RSS adapter parses RSS and Atom documents using the final feed URL to resolv
 with an HTTP(S) article link and a title or body. Inline text or HTML takes precedence over the summary. The adapter
 preserves source markup, citation fragments, and the publication date when supplied.
 
+An owner can preview a material's relevance, timeliness, and reader interest for its channel. These ratings guide
+editorial selection. The evidence policy separately evaluates corroboration and contradictions before publication.
+
 Within a channel, RSS collection identifies a material by its exact normalized article URL, including query and
 fragment. It keeps the first collected version and records each contributing feed URL. Removing a subscription
 preserves these records. Collecting the same URL in another channel creates a separate material.

@@ -28,7 +28,7 @@ pub fn router(
         .route("/health", get(|| async { "ok\n" }))
         .route("/ready", get(ready))
         .with_state(database.clone())
-        .merge(channels::router(database.clone(), documents, search))
+        .merge(channels::router(database.clone(), documents, search, models.clone()))
         .merge(credentials::router(database.clone(), credentials))
         .merge(model_settings::router(database.clone(), models))
         .merge(owner_sessions::router(database))

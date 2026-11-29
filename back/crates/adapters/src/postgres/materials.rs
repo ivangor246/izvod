@@ -1,6 +1,7 @@
 use std::num::NonZeroU8;
 
 use anyhow::{Context, Result};
+use izvod_application::assessment::{AssessmentInput, AssessmentSource};
 use izvod_application::materials::{MaterialDetails, MaterialReader, MaterialSummary};
 use izvod_application::rss::collection::MaterialStore;
 use izvod_application::search::SearchResult;
@@ -70,6 +71,31 @@ impl MaterialReader for Postgres {
                 published_at: published.map(Timestamp::from_microsecond).transpose()?,
                 collected_at: Timestamp::from_microsecond(row.try_get("collected_us")?)?,
                 feed_urls: row.try_get("feed_urls")?,
+            })
+        })
+        .transpose()
+    }
+}
+
+impl AssessmentSource for Postgres {
+    async fn assessment_input(&self, channel_id: i32, material_id: i64) -> Result<Option<AssessmentInput>> {
+        let row = sqlx::query(
+            "SELECT c.topic, m.title, m.body, (extract(epoch FROM m.published_at) * 1000000)::bigint AS published_us
+             FROM izvod.materials m JOIN izvod.channels c ON c.id = m.channel_id
+             WHERE m.channel_id = $1 AND m.id = $2",
+        )
+        .bind(channel_id)
+        .bind(material_id)
+        .fetch_optional(&self.pool)
+        .await
+        .context("Could not load the material for assessment")?;
+        row.map(|row| {
+            let published: Option<i64> = row.try_get("published_us")?;
+            Ok(AssessmentInput {
+                topic: row.try_get("topic")?,
+                title: row.try_get("title")?,
+                body: row.try_get("body")?,
+                published_at: published.map(Timestamp::from_microsecond).transpose()?,
             })
         })
         .transpose()
@@ -244,6 +270,12 @@ mod tests {
         assert_eq!(material.published_at, Some(Timestamp::UNIX_EPOCH));
         assert_eq!(material.feed_urls, [url, "https://news.example/other"]);
         assert!(db.find_material(other, id).await?.is_none());
+        let input = db.assessment_input(channel, id).await?.unwrap();
+        assert_eq!(input.topic, "News");
+        assert_eq!(input.title, material.summary.title);
+        assert_eq!(input.body, material.body);
+        assert_eq!(input.published_at, material.published_at);
+        assert!(db.assessment_input(other, id).await?.is_none());
 
         let xml = br#"<rss version="2.0"><channel>
             <item><link>https://news.example/later</link><description>New report</description></item>

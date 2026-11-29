@@ -12,6 +12,7 @@ use axum::routing::{delete, get, post};
 use axum::{Extension, Json, Router};
 use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
+use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
 use izvod_application::channels::{ChannelStore, CollectionSource};
 use izvod_application::owner_sessions::OwnerSessions;
@@ -51,7 +52,12 @@ impl From<Channel> for ChannelResponse {
     }
 }
 
-pub(super) fn router(database: Postgres, documents: DocumentClient, search: BraveSearch) -> Router {
+pub(super) fn router(
+    database: Postgres,
+    documents: DocumentClient,
+    search: BraveSearch,
+    models: ModelClient,
+) -> Router {
     let sessions = OwnerSessions::new(database.clone());
     let schedule = get(collection_schedule::fetch).put(collection_schedule::update);
     Router::new()
@@ -76,6 +82,10 @@ pub(super) fn router(database: Postgres, documents: DocumentClient, search: Brav
         )
         .route("/api/v1/channels/{id}/materials", get(materials::list))
         .route("/api/v1/channels/{id}/materials/{material_id}", get(materials::fetch))
+        .route(
+            "/api/v1/channels/{id}/materials/{material_id}/assessment",
+            post(materials::assess).layer(Extension(models)),
+        )
         .route("/api/v1/channels/{id}/rss-sources", get(rss::list).post(rss::add))
         .route("/api/v1/channels/{id}/rss-sources/{source_id}", delete(rss::remove))
         .route(
