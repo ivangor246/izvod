@@ -9,7 +9,7 @@ use izvod_adapters::postgres::Postgres;
 use izvod_application::assessment::{self, AssessmentError, AssessmentStore, MaterialAssessment, SavedAssessment};
 use izvod_application::channels::ChannelStore;
 use izvod_application::materials::collection::{ArticleError, SavedArticle, collect_article};
-use izvod_application::materials::{MaterialReader, MaterialSummary};
+use izvod_application::materials::{MaterialQueue, MaterialReader, MaterialSummary};
 use izvod_domain::web_url::WebUrl;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,7 @@ use crate::http::model_settings::model_error;
 
 #[derive(Deserialize)]
 pub(super) struct Page {
+    queue: Option<MaterialQueue>,
     before_id: Option<i64>,
     limit: Option<NonZeroU8>,
 }
@@ -104,7 +105,7 @@ pub(super) async fn list(
 ) -> Result<Json<Vec<SummaryResponse>>, StatusCode> {
     let (before_id, limit) = page_parameters(page.before_id, page.limit)?;
     let materials = database
-        .list_materials(channel_id, before_id, limit)
+        .list_materials(channel_id, page.queue, before_id, limit)
         .await
         .map_err(internal_error)?
         .ok_or(StatusCode::NOT_FOUND)?;
@@ -185,6 +186,22 @@ mod tests {
         let uri = format!("/materials{query}").parse::<Uri>().unwrap();
         let Query(page) = Query::<Page>::try_from_uri(&uri).map_err(|error| error.status())?;
         page_parameters(page.before_id, page.limit).map(|(before_id, limit)| (before_id, limit.get()))
+    }
+
+    #[test]
+    fn parses_the_classification_review_queue_with_a_cursor() {
+        let uri = "/materials?queue=classification_review&before_id=23&limit=5"
+            .parse::<Uri>()
+            .unwrap();
+        let Query(page) = Query::<Page>::try_from_uri(&uri).unwrap();
+        assert_eq!(page.queue, Some(MaterialQueue::ClassificationReview));
+        assert_eq!(page.before_id, Some(23));
+        assert_eq!(page.limit.unwrap().get(), 5);
+        assert_eq!(parameters("?queue=typo"), Err(StatusCode::BAD_REQUEST));
+        assert_eq!(
+            parameters("?queue=classification_review&queue=classification_review"),
+            Err(StatusCode::BAD_REQUEST)
+        );
     }
 
     #[test]

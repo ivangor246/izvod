@@ -2,7 +2,7 @@ use std::num::NonZeroU8;
 
 use anyhow::{Context, Result};
 use izvod_application::materials::collection::{ArticleStore, SavedArticle};
-use izvod_application::materials::{MaterialDetails, MaterialReader, MaterialSummary};
+use izvod_application::materials::{MaterialDetails, MaterialQueue, MaterialReader, MaterialSummary};
 use izvod_application::rss::collection::MaterialStore;
 use izvod_domain::rss::FeedEntry;
 use izvod_domain::web_url::WebUrl;
@@ -26,16 +26,19 @@ impl MaterialReader for Postgres {
     async fn list_materials(
         &self,
         channel_id: i32,
+        queue: Option<MaterialQueue>,
         before_id: Option<i64>,
         limit: NonZeroU8,
     ) -> Result<Option<Vec<MaterialSummary>>> {
         let rows = sqlx::query(
             "SELECT id, article_url, title, event_id, classification_review_required FROM izvod.materials
-             WHERE channel_id = $1 AND ($2::bigint IS NULL OR id < $2) ORDER BY id DESC LIMIT $3",
+             WHERE channel_id = $1 AND ($2::bigint IS NULL OR id < $2) AND (NOT $4 OR classification_review_required)
+             ORDER BY id DESC LIMIT $3",
         )
         .bind(channel_id)
         .bind(before_id)
         .bind(i64::from(limit.get()))
+        .bind(queue == Some(MaterialQueue::ClassificationReview))
         .fetch_all(&self.pool)
         .await
         .context("Could not list channel materials")?;
@@ -255,7 +258,7 @@ mod tests {
         assert!(db.remove_source(channel, first).await?);
         assert_eq!(db.save_entries(channel, first, &entries).await?, None);
         let limit = NonZeroU8::MIN;
-        let first_page = db.list_materials(channel, None, limit).await?.unwrap();
+        let first_page = db.list_materials(channel, None, None, limit).await?.unwrap();
         assert_eq!(first_page.len(), 1);
         let id = first_page[0].id;
         let material = db.find_material(channel, id).await?.unwrap();
@@ -271,7 +274,7 @@ mod tests {
         assert_eq!(input.body, material.body);
         assert_eq!(input.published_at, material.published_at);
         assert!(db.assessment_input(other, id).await?.is_none());
-        let other_page = db.list_materials(other, None, limit).await?.unwrap();
+        let other_page = db.list_materials(other, None, None, limit).await?.unwrap();
         let selected = db.event_materials(channel, &[id, other_page[0].id]).await?;
         assert_eq!(selected.len(), 1);
         assert_eq!(selected[0].id, id);
@@ -282,15 +285,23 @@ mod tests {
             </channel></rss>"#;
         let entries = parse_feed(&FeedUrl::parse(url).unwrap(), xml)?;
         assert_eq!(db.save_entries(channel, second, &entries).await?, Some(1));
-        let newest = db.list_materials(channel, None, limit).await?.unwrap();
+        let newest = db.list_materials(channel, None, None, limit).await?.unwrap();
         assert_eq!(newest.len(), 1);
         assert!(newest[0].id > id);
         assert!(newest[0].title.is_none());
-        let older = db.list_materials(channel, Some(newest[0].id), limit).await?.unwrap();
+        let older = db
+            .list_materials(channel, None, Some(newest[0].id), limit)
+            .await?
+            .unwrap();
         assert_eq!(older.len(), 1);
         assert_eq!(older[0].id, id);
-        assert!(db.list_materials(channel, Some(id), limit).await?.unwrap().is_empty());
-        assert!(db.list_materials(-1, None, limit).await?.is_none());
+        assert!(
+            db.list_materials(channel, None, Some(id), limit)
+                .await?
+                .unwrap()
+                .is_empty()
+        );
+        assert!(db.list_materials(-1, None, None, limit).await?.is_none());
 
         let article = "https://news.example/article";
         let failed = "https://news.example/unavailable";
@@ -305,7 +316,7 @@ mod tests {
         assert_eq!(report.failed_urls, [failed]);
         let repeated = collect(&db, &FixtureArticles, channel, &hits).await?;
         assert_eq!((repeated.inserted, repeated.skipped), (0, 3));
-        let page = db.list_materials(channel, None, limit).await?.unwrap();
+        let page = db.list_materials(channel, None, None, limit).await?.unwrap();
         let saved = db.find_material(channel, page[0].id).await?.unwrap();
         assert_eq!(saved.summary.article_url, article);
         assert_eq!(saved.body.as_deref(), Some("Downloaded page"));

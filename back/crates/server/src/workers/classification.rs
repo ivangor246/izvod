@@ -33,12 +33,14 @@ pub(super) async fn classify_next(
 
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroU8;
+
     use izvod_application::assessment::{AssessmentStore, MaterialAssessment, Rating, SavedAssessment};
     use izvod_application::channels::ChannelStore;
-    use izvod_application::events::assignment::{AssignmentStore, Decision};
+    use izvod_application::events::assignment::{Assignment, AssignmentStore, Decision, classify};
     use izvod_application::events::{EventGrouping, EventMaterial};
-    use izvod_application::materials::MaterialReader;
     use izvod_application::materials::collection::{ArticleStore, SavedArticle};
+    use izvod_application::materials::{MaterialQueue, MaterialReader};
     use izvod_application::model_settings::{ModelError, ModelSelection, ModelSettingsStore};
     use izvod_domain::channels::ChannelSettings;
     use izvod_domain::web_url::WebUrl;
@@ -143,7 +145,7 @@ mod tests {
             Some(event)
         );
 
-        insert(&db, channel, "other-event", &good).await?;
+        let separate = insert(&db, channel, "other-event", &good).await?;
         assert!(classify_next(&db, &Model::Separate, false).await?);
         let ambiguous = insert(&db, channel, "ambiguous", &good).await?;
         assert!(!classify_next(&db, &Model::Unavailable, false).await?);
@@ -154,10 +156,38 @@ mod tests {
         assert!(material.classification_review_required);
         assert_eq!(material.event_id, None);
         assert!(db.claim_classification(false).await?.is_none());
+        let queue = Some(MaterialQueue::ClassificationReview);
+        let manual = insert(&db, channel, "manual-review", &good).await?;
+        let other_event = db
+            .find_material(channel, separate)
+            .await?
+            .unwrap()
+            .summary
+            .event_id
+            .unwrap();
+        assert_eq!(
+            classify(&db, &Model::Together, channel, manual).await.unwrap(),
+            Assignment::Ambiguous(vec![other_event, event])
+        );
+        let page = |before| db.list_materials(channel, queue, before, NonZeroU8::MIN);
+        assert_eq!(page(None).await?.unwrap()[0].id, manual);
+        assert_eq!(page(Some(manual)).await?.unwrap()[0].id, ambiguous);
+        assert!(page(Some(ambiguous)).await?.unwrap().is_empty());
+        let other = db.insert_channel(ChannelSettings::new("Other", "Weather")?).await?.id;
+        assert!(
+            db.list_materials(other, queue, None, NonZeroU8::MIN)
+                .await?
+                .unwrap()
+                .is_empty()
+        );
+        assert!(db.list_materials(-1, queue, None, NonZeroU8::MIN).await?.is_none());
+        db.save_assessment(channel, manual, &good).await?;
+        assert_eq!(page(None).await?.unwrap()[0].id, ambiguous);
         db.assign(channel, ambiguous, Decision::Reviewed(event)).await?;
         let resolved = db.find_material(channel, ambiguous).await?.unwrap().summary;
         assert!(!resolved.classification_review_required);
         assert_eq!(resolved.event_id, Some(event));
+        assert!(page(None).await?.unwrap().is_empty());
         db.clear_model_selection().await?;
         Ok(())
     }

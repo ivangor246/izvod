@@ -6,7 +6,7 @@ use sqlx::PgConnection;
 
 use super::{Postgres, create_event, lock_channel};
 
-pub(super) async fn candidates(connection: &mut PgConnection, channel_id: i32) -> Result<Vec<Candidate>> {
+async fn candidates(connection: &mut PgConnection, channel_id: i32) -> Result<Vec<Candidate>> {
     let rows: Vec<(i64, i64)> = sqlx::query_as(
         "SELECT e.id, latest.id FROM izvod.events e
          CROSS JOIN LATERAL (
@@ -87,17 +87,33 @@ pub(super) async fn assign_locked(
     }
     let id = match decision {
         Decision::Reviewed(id) => id,
-        Decision::Matched {
-            event_id,
+        Decision::Compared {
+            matching_event_ids,
             candidates: expected,
         } => {
             if candidates(connection, channel_id).await? != expected {
                 return Ok(Assignment::Conflict);
             }
-            match event_id {
-                Some(id) if expected.iter().any(|candidate| candidate.event_id == id) => id,
-                Some(_) => return Ok(Assignment::Conflict),
-                None => create_event(connection, channel_id).await?,
+            if !matching_event_ids
+                .iter()
+                .all(|id| expected.iter().any(|candidate| candidate.event_id == *id))
+            {
+                return Ok(Assignment::Conflict);
+            }
+            match matching_event_ids {
+                [] => create_event(connection, channel_id).await?,
+                [id] => *id,
+                ids => {
+                    sqlx::query(
+                        "UPDATE izvod.materials SET classification_review_required = true,
+                                classification_available_at = NULL WHERE channel_id = $1 AND id = $2",
+                    )
+                    .bind(channel_id)
+                    .bind(material_id)
+                    .execute(&mut *connection)
+                    .await?;
+                    return Ok(Assignment::Ambiguous(ids.to_vec()));
+                }
             }
         }
     };
@@ -162,15 +178,15 @@ mod tests {
             anyhow::bail!("Expected the second event");
         };
         let second = events[0].id;
-        let stale = Decision::Matched {
-            event_id: None,
+        let stale = Decision::Compared {
+            matching_event_ids: &[],
             candidates: &initial,
         };
         assert_eq!(db.assign(channel, ids[2], stale).await?, Assignment::Conflict);
 
         let current = db.candidates(channel).await?;
-        let accepted = Decision::Matched {
-            event_id: Some(first),
+        let accepted = Decision::Compared {
+            matching_event_ids: &[first],
             candidates: &current,
         };
         assert_eq!(db.assign(channel, ids[2], accepted).await?, Assignment::Assigned(first));
@@ -183,8 +199,8 @@ mod tests {
             (Assignment::Assigned(_), Assignment::Conflict) | (Assignment::Conflict, Assignment::Assigned(_))
         ));
         let winner = classify(&db, &NoModelCall, channel, ids[3]).await.unwrap();
-        let outdated = Decision::Matched {
-            event_id: None,
+        let outdated = Decision::Compared {
+            matching_event_ids: &[],
             candidates: &initial,
         };
         assert_eq!(db.assign(channel, ids[3], outdated).await?, winner);

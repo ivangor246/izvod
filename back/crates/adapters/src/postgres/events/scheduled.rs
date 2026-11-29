@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use izvod_application::events::assignment::{Assignment, Comparison};
 
-use super::assignment::{assign_locked, candidates};
+use super::assignment::assign_locked;
 use super::{Postgres, lock_channel};
 
 #[derive(sqlx::FromRow)]
@@ -78,29 +78,22 @@ impl Postgres {
         if active.is_none() {
             return Ok(());
         }
-        let (review_required, retry_seconds) = if let Some(comparison) = comparison {
-            if let Some(decision) = comparison.decision() {
-                if let Assignment::Assigned(_) =
-                    assign_locked(&mut tx, lease.channel_id, lease.material_id, decision).await?
-                {
+        let retry_seconds = if let Some(comparison) = comparison {
+            match assign_locked(&mut tx, lease.channel_id, lease.material_id, comparison.decision()).await? {
+                Assignment::Assigned(_) | Assignment::Ambiguous(_) => {
                     tx.commit().await?;
                     return Ok(());
                 }
-                (false, 5)
-            } else {
-                let still_ambiguous = candidates(&mut tx, lease.channel_id).await? == comparison.candidates;
-                (still_ambiguous, 5)
+                Assignment::Conflict | Assignment::Missing => 5,
             }
         } else {
-            (false, 900)
+            900
         };
         sqlx::query(
-            "UPDATE izvod.materials SET classification_review_required = $2,
-                classification_available_at = CASE WHEN NOT $2 THEN now() + $3 * interval '1 second' END
+            "UPDATE izvod.materials SET classification_available_at = now() + $2 * interval '1 second'
              WHERE id = $1",
         )
         .bind(lease.material_id)
-        .bind(review_required)
         .bind(f64::from(retry_seconds))
         .execute(&mut *tx)
         .await?;

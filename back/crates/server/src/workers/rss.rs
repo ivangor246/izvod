@@ -67,7 +67,7 @@ mod tests {
         let (first, second) = tokio::try_join!(collect_next(&db, &FixtureFeed), collect_next(&db, &FixtureFeed))?;
         assert_ne!(first, second);
         assert!(!collect_next(&db, &FixtureFeed).await?);
-        let page = db.list_materials(id, None, NonZeroU8::MIN).await?.unwrap();
+        let page = db.list_materials(id, None, None, NonZeroU8::MIN).await?.unwrap();
         assert_eq!(page[0].article_url, "https://news.example/story");
         Ok(())
     }

@@ -5,6 +5,13 @@ use std::num::NonZeroU8;
 
 use anyhow::Result;
 use jiff::Timestamp;
+use serde::Deserialize;
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MaterialQueue {
+    ClassificationReview,
+}
 
 pub struct MaterialSummary {
     pub id: i64,
@@ -26,6 +33,7 @@ pub trait MaterialReader {
     fn list_materials(
         &self,
         channel_id: i32,
+        queue: Option<MaterialQueue>,
         before_id: Option<i64>,
         limit: NonZeroU8,
     ) -> impl Future<Output = Result<Option<Vec<MaterialSummary>>>> + Send;

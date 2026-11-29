@@ -315,6 +315,11 @@ request("POST", materials_url, 502, {"article_url": "http://127.0.0.1/article"})
 request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
 assert request("GET", materials_url, 200) == []
+review_query = "?queue=classification_review&limit=5"
+request("GET", materials_url + review_query, 401, authenticated=False)
+assert request("GET", materials_url + review_query, 200) == []
+request("GET", f"{missing_url}/materials{review_query}", 404)
+request("GET", materials_url + "?queue=unknown", 400)
 request("GET", f"{missing_url}/materials", 404)
 request("GET", f"{materials_url}/1/assessment", 401, authenticated=False)
 request("GET", f"{materials_url}/1/assessment", 404)

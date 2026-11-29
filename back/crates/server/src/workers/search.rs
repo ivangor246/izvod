@@ -97,7 +97,7 @@ mod tests {
         assert_ne!(first, second);
         assert!(!collect_next(&db, &fixture, &fixture).await?);
         assert_eq!(fixture.searches.load(Ordering::Relaxed), 1);
-        let page = db.list_materials(id, None, NonZeroU8::MIN).await?.unwrap();
+        let page = db.list_materials(id, None, None, NonZeroU8::MIN).await?.unwrap();
         assert_eq!(page[0].article_url, "https://news.example/space");
         credentials.remove(CredentialId::BraveSearch).await?;
         Ok(())

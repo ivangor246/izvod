@@ -6,6 +6,7 @@ use std::num::NonZeroU8;
 
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
@@ -108,40 +109,46 @@ pub(super) async fn fetch(
 }
 
 #[derive(Serialize)]
-pub(super) struct Membership {
+struct Membership {
     event_id: i64,
 }
 
-fn membership(outcome: Assignment) -> Result<Json<Membership>, StatusCode> {
+#[derive(Serialize)]
+struct AmbiguousMatches {
+    matching_event_ids: Vec<i64>,
+}
+
+fn membership(outcome: Assignment) -> Response {
     match outcome {
-        Assignment::Assigned(event_id) => Ok(Json(Membership { event_id })),
-        Assignment::Missing => Err(StatusCode::NOT_FOUND),
-        Assignment::Conflict => Err(StatusCode::CONFLICT),
+        Assignment::Assigned(event_id) => Json(Membership { event_id }).into_response(),
+        Assignment::Ambiguous(matching_event_ids) => {
+            (StatusCode::CONFLICT, Json(AmbiguousMatches { matching_event_ids })).into_response()
+        }
+        Assignment::Missing => StatusCode::NOT_FOUND.into_response(),
+        Assignment::Conflict => StatusCode::CONFLICT.into_response(),
     }
 }
 
 pub(super) async fn attach(
     State(database): State<Postgres>,
     Path((channel_id, event_id, material_id)): Path<(i32, i64, i64)>,
-) -> Result<Json<Membership>, StatusCode> {
-    membership(
-        database
-            .assign(channel_id, material_id, Decision::Reviewed(event_id))
-            .await
-            .map_err(internal_error)?,
-    )
+) -> Result<Response, StatusCode> {
+    database
+        .assign(channel_id, material_id, Decision::Reviewed(event_id))
+        .await
+        .map(membership)
+        .map_err(internal_error)
 }
 
 pub(super) async fn classify(
     State(database): State<Postgres>,
     Extension(models): Extension<ModelClient>,
     Path((channel_id, material_id)): Path<(i32, i64)>,
-) -> Result<Json<Membership>, StatusCode> {
-    membership(
-        assignment::classify(&database, &models, channel_id, material_id)
-            .await
-            .map_err(grouping_error)?,
-    )
+) -> Result<Response, StatusCode> {
+    assignment::classify(&database, &models, channel_id, material_id)
+        .await
+        .map(membership)
+        .map_err(grouping_error)
 }
 
 #[cfg(test)]
@@ -149,6 +156,17 @@ mod tests {
     use axum::http::Uri;
 
     use super::*;
+
+    #[tokio::test]
+    async fn ambiguous_conflicts_include_the_matching_event_ids() {
+        let response = membership(Assignment::Ambiguous(vec![7, 3]));
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let body = axum::body::to_bytes(response.into_body(), 256).await.unwrap();
+        assert_eq!(&body[..], br#"{"matching_event_ids":[7,3]}"#);
+        let stale = membership(Assignment::Conflict);
+        assert_eq!(stale.status(), StatusCode::CONFLICT);
+        assert!(axum::body::to_bytes(stale.into_body(), 256).await.unwrap().is_empty());
+    }
 
     #[test]
     fn event_filters_accept_a_queue_together_with_the_page_cursor() {

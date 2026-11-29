@@ -176,7 +176,8 @@ An invalid link returns `422`, a missing channel returns `404`, and a blocked or
 `article_url`, `title`, nullable `event_id`, and `classification_review_required`.
 The default page size is 50. Set `limit` to 1–100 and pass the last ID from the
 previous page as `before_id` to continue. For example, `?limit=20&before_id=135` returns IDs below 135.
-An empty page returns `[]`. Invalid pagination parameters return `400`.
+Add `queue=classification_review` to list only materials awaiting a choice between matching events.
+Keep this filter when paging. An empty page returns `[]`. An invalid queue or pagination value returns `400`.
 
 `GET /api/v1/channels/{id}/materials/{material_id}` also returns `body`, `published_at`, `collected_at`, and
 `feed_urls`. Dates use RFC 3339 in UTC. The title, body, and publication date may be `null`. The body can contain
@@ -269,8 +270,10 @@ this window can still receive materials by explicit attachment.
 
 A unique match joins the event. A singleton result creates a new event. If there are no candidates, the server creates
 the first event without calling the model. Classifying an assigned material returns its existing event without a call.
-Success returns the same membership object as explicit attachment. Multiple matching events return `409` for owner
-review. If the candidate list changes during inference, the server returns `409` and the owner can retry.
+Success returns the same membership object as explicit attachment. If several events match, the material enters the
+classification review queue. The server returns `409` with their IDs, for example `{"matching_event_ids":[14,9]}`.
+Inspect those events and attach the material to the chosen event, or save it as a new single-material event.
+If the candidate list changes during inference, the server returns an empty `409` and the owner can retry.
 A concurrent assignment of the material is preserved. Model errors use the grouping preview's status codes.
 
 ### Automatic event classification
@@ -286,7 +289,8 @@ seconds, a failed comparison after 15 minutes, and an interrupted attempt after 
 Disabling grouping prevents the worker from saving an in-flight result while the setting is disabled.
 
 Multiple matches set `classification_review_required` in the material list and detail. The worker skips the material
-until the owner assigns it or saves a new assessment. The owner can also retry the manual classification endpoint.
+until the owner assigns it or saves a new assessment. Both actions remove it from the classification review queue.
+Retrying manual classification compares current candidates again and can assign the material if the ambiguity clears.
 
 ### Event evidence
 
