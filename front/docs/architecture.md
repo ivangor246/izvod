@@ -12,6 +12,9 @@ The channel list opens the same editor for creation and updates. A successful sa
 channel returned by the API. A rejected save keeps the form open. If a write cannot be confirmed, the owner can
 reload the list to check the result. An expired session returns the owner to sign-in.
 
+Opening publication settings loads the selected channel's current values. Saving sends the post format and includes
+`auto_publish` only if the owner changed that choice. After an unconfirmed write, the editor can reload the settings.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

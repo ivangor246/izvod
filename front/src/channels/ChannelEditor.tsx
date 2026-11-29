@@ -1,6 +1,8 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ApiError, saveChannel, type Channel } from '../api'
 import type { Messages } from '../copy'
+import { EditorDialog } from './EditorDialog'
+import { trimChannelField } from './fields'
 
 interface Props {
   channel?: Channel
@@ -11,28 +13,13 @@ interface Props {
   onReload: () => void
 }
 
-function trimChannelField(value: string) {
-  return value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
-}
-
 export function ChannelEditor({ channel, t, onClose, onSaved, onExpired, onReload }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
   const topicField = useRef<HTMLTextAreaElement>(null)
   const [name, setName] = useState(channel?.name ?? '')
   const [topic, setTopic] = useState(channel?.topic ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<'invalidName' | 'invalidTopic' | 'invalidChannel' | 'saveFailed' | null>(null)
-
-  useLayoutEffect(() => {
-    const element = dialog.current!
-    const opener = document.activeElement
-    element.showModal()
-    return () => {
-      element.close()
-      if (opener instanceof HTMLElement) opener.focus()
-    }
-  }, [])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -69,10 +56,8 @@ export function ChannelEditor({ channel, t, onClose, onSaved, onExpired, onReloa
   }
 
   return (
-    <dialog ref={dialog} className="channel-editor" aria-labelledby="editor-title"
-      onCancel={event => { event.preventDefault(); if (!saving) onClose() }}>
+    <EditorDialog title={channel ? t.editChannel : t.createChannel} busy={saving} onClose={onClose}>
       <form onSubmit={submit} aria-busy={saving} noValidate>
-        <h2 id="editor-title">{channel ? t.editChannel : t.createChannel}</h2>
         <fieldset disabled={saving}>
           <label htmlFor="channel-name">{t.channelName}</label>
           <input id="channel-name" ref={nameField} value={name} required readOnly={error === 'saveFailed'}
@@ -92,6 +77,6 @@ export function ChannelEditor({ channel, t, onClose, onSaved, onExpired, onReloa
           </div>
         </fieldset>
       </form>
-    </dialog>
+    </EditorDialog>
   )
 }

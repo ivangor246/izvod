@@ -57,7 +57,7 @@ test('owner creates, edits and cancels changes to a channel', async ({ page }) =
   await save.click()
   await expect(page.getByRole('rowheader')).toHaveText('Space desk')
   await page.reload()
-  await expect(page.getByRole('cell')).toHaveText('Launches')
+  await expect(page.getByRole('cell', { name: 'Launches' })).toBeVisible()
   expect(writes).toBe(2)
 })
 

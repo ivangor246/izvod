@@ -4,6 +4,15 @@ export interface Channel {
   topic: string
 }
 
+export interface PublicationSettings {
+  language: string
+  style: string
+  max_characters: number
+  auto_publish: boolean
+}
+
+type PublicationUpdate = Omit<PublicationSettings, 'auto_publish'> & { auto_publish?: boolean }
+
 export class ApiError extends Error {
   constructor(readonly status: number) {
     super(`HTTP ${status}`)
@@ -29,6 +38,22 @@ export async function saveChannel(settings: Pick<Channel, 'name' | 'topic'>, id?
     body: JSON.stringify(settings),
   })
   return response.json()
+}
+
+export async function publicationSettings(id: number, signal: AbortSignal): Promise<PublicationSettings> {
+  const response = await request(`channels/${id}/publication-settings`, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  })
+  return response.json()
+}
+
+export function savePublicationSettings(id: number, settings: PublicationUpdate) {
+  return request(`channels/${id}/publication-settings`, {
+    signal: AbortSignal.timeout(15_000),
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  })
 }
 
 export function signIn(password: string) {

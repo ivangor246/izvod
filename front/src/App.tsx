@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ApiError, channels, signOut, type Channel } from './api'
 import { ChannelList } from './channels/ChannelList'
 import { SignIn } from './SignIn'
@@ -14,6 +14,7 @@ export function App() {
   const [workspace, setWorkspace] = useState<Workspace>({ view: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [signingOut, setSigningOut] = useState(false)
+  const showSignIn = useCallback(() => setWorkspace({ view: 'signIn' }), [])
 
   function reload() {
     setWorkspace({ view: 'loading' })
@@ -96,7 +97,7 @@ export function App() {
         </main>}
       {workspace.view === 'channels' &&
         <ChannelList channels={workspace.channels} t={t} onSaved={updateChannel} onReload={reload}
-          onExpired={() => setWorkspace({ view: 'signIn' })} />}
+          onExpired={showSignIn} />}
     </div>
   )
 }
