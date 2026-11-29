@@ -86,6 +86,8 @@ pub(super) fn router(
             "/api/v1/channels/{id}/assessment-settings",
             get(assessment_settings::fetch).put(assessment_settings::update),
         )
+        .route("/api/v1/channels/{id}/events", post(events::save))
+        .route("/api/v1/channels/{id}/events/{event_id}", get(events::fetch))
         .route(
             "/api/v1/channels/{id}/events/preview",
             post(events::preview).layer(Extension(models.clone())),

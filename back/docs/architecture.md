@@ -44,6 +44,9 @@ Event grouping compares what happened, to whom, where, and when. The owner can p
 reports within one channel. Reports about separate occurrences can share a subject. The model is asked to keep
 uncertain matches separate. The application checks that every selected material appears exactly once.
 
+The owner can save reviewed groups as channel events. Each material belongs to at most one event in its own channel.
+Saving a batch is atomic. Repeating the same grouping reuses the event IDs. Source URLs stay with the materials.
+
 Within a channel, RSS collection identifies a material by its exact normalized article URL, including query and
 fragment. It keeps the first collected version and records each contributing feed URL. Removing a subscription
 preserves these records. Collecting the same URL in another channel creates a separate material.

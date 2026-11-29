@@ -23,6 +23,43 @@ pub struct EventGrouping {
     pub groups: Vec<Vec<i64>>,
 }
 
+/// A batch of disjoint, nonempty groups accepted for storage.
+#[derive(Debug)]
+pub struct ReviewedGroups(Vec<Vec<i64>>);
+
+impl ReviewedGroups {
+    pub fn new(groups: Vec<Vec<i64>>) -> Option<Self> {
+        let mut ids: Vec<_> = groups.iter().flatten().copied().collect();
+        if groups.iter().any(Vec::is_empty) {
+            return None;
+        }
+        validate_selection(&mut ids, 1).ok()?;
+        Some(Self(EventGrouping { groups }.ordered().groups))
+    }
+
+    pub fn groups(&self) -> &[Vec<i64>] {
+        &self.0
+    }
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct SavedEvent {
+    pub id: i64,
+    pub material_ids: Vec<i64>,
+}
+
+#[derive(Debug)]
+pub enum SaveEvents {
+    Saved { events: Vec<SavedEvent>, created: bool },
+    MissingMaterial,
+    MembershipConflict,
+}
+
+pub trait EventStore {
+    fn save_events(&self, channel_id: i32, groups: &ReviewedGroups) -> impl Future<Output = Result<SaveEvents>> + Send;
+    fn find_event(&self, channel_id: i32, event_id: i64) -> impl Future<Output = Result<Option<SavedEvent>>> + Send;
+}
+
 pub trait EventGrouper {
     fn group(
         &self,
@@ -40,8 +77,10 @@ pub enum GroupingError {
     Model(ModelError),
 }
 
-fn validate_selection(ids: &mut [i64]) -> Result<(), GroupingError> {
-    if !(2..=8).contains(&ids.len()) {
+const MAX_BATCH_SIZE: usize = 8;
+
+fn validate_selection(ids: &mut [i64], minimum: usize) -> Result<(), GroupingError> {
+    if !(minimum..=MAX_BATCH_SIZE).contains(&ids.len()) {
         return Err(GroupingError::InvalidSelection);
     }
     ids.sort_unstable();
@@ -52,17 +91,21 @@ fn validate_selection(ids: &mut [i64]) -> Result<(), GroupingError> {
 }
 
 impl EventGrouping {
-    fn validate(mut self, selected: &[i64]) -> Result<Self, ModelError> {
+    fn validate(self, selected: &[i64]) -> Result<Self, ModelError> {
         let mut members: Vec<_> = self.groups.iter().flatten().copied().collect();
         members.sort_unstable();
         if members != selected || self.groups.iter().any(Vec::is_empty) {
             return Err(ModelError::Provider);
         }
+        Ok(self.ordered())
+    }
+
+    fn ordered(mut self) -> Self {
         for group in &mut self.groups {
             group.sort_unstable();
         }
         self.groups.sort_unstable_by_key(|group| group[0]);
-        Ok(self)
+        self
     }
 }
 
@@ -72,7 +115,7 @@ pub async fn preview(
     channel_id: i32,
     mut ids: Vec<i64>,
 ) -> Result<EventGrouping, GroupingError> {
-    validate_selection(&mut ids)?;
+    validate_selection(&mut ids, 2)?;
     let materials = store
         .event_materials(channel_id, &ids)
         .await
@@ -100,11 +143,27 @@ mod tests {
     #[test]
     fn selection_requires_two_to_eight_distinct_positive_ids() {
         for mut ids in [vec![], vec![1], vec![1, 1], vec![-1, 2], vec![1, 0], (1..=9).collect()] {
-            assert!(validate_selection(&mut ids).is_err());
+            assert!(validate_selection(&mut ids, 2).is_err());
         }
         let mut ids: Vec<_> = (1..=8).rev().collect();
-        validate_selection(&mut ids).unwrap();
+        validate_selection(&mut ids, 2).unwrap();
         assert_eq!(ids, (1..=8).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn reviewed_groups_accept_singletons_and_reject_invalid_membership() {
+        let batch = ReviewedGroups::new(vec![vec![5, 4], vec![2]]).unwrap();
+        assert_eq!(batch.groups(), [vec![2], vec![4, 5]]);
+        assert!(ReviewedGroups::new(vec![vec![1]]).is_some());
+        for groups in [
+            vec![],
+            vec![vec![], vec![1]],
+            vec![vec![1], vec![1]],
+            vec![vec![0]],
+            vec![(1..=9).collect()],
+        ] {
+            assert!(ReviewedGroups::new(groups).is_none());
+        }
     }
 
     #[test]

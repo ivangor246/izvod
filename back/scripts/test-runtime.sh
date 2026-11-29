@@ -229,6 +229,15 @@ request("POST", preview_url, 404, selection)
 for invalid in [{}, {"material_ids": [1]}, {"material_ids": [2, 2]}, {"material_ids": [0, 2]}, [[1, 2]]]:
     request("POST", preview_url, 422, invalid)
 
+events_url = f"{channel_url}/events"
+batch = {"groups": [[1]]}
+request("POST", events_url, 401, batch, authenticated=False)
+request("POST", events_url, 404, batch)
+request("GET", f"{events_url}/1", 401, authenticated=False)
+request("GET", f"{events_url}/1", 404)
+for invalid in [{}, {"groups": []}, {"groups": [[1], []]}, {"groups": [[1], [1]]}, [[[1]]]]:
+    request("POST", events_url, 422, invalid)
+
 materials_url = f"{channel_url}/materials"
 request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
@@ -347,6 +356,18 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.materials DROP COLUMN event_id;
+        DROP TABLE izvod.events;
+        INSERT INTO izvod.materials (channel_id, article_url, url_digest)
+        SELECT min(id), 'https://example.org/pre-events', sha256(convert_to('https://example.org/pre-events', 'UTF8'))
+        FROM izvod.channels;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '89f0f619fc7abbf6737c8a19367c4b73117d94f6fd9aa142e75272e2c5151989b4f6fd5f1be27d39d6892f277c0777fa',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true "SELECT event_id IS NULL FROM izvod.materials WHERE article_url = 'https://example.org/pre-events'"
+    database_true 'SELECT NOT EXISTS (SELECT FROM izvod.events)'
+
     database_query "ALTER TABLE izvod.channels DROP COLUMN auto_assess;
         ALTER TABLE izvod.materials DROP COLUMN assessment_available_at;
         DROP INDEX izvod.pending_material_assessments;

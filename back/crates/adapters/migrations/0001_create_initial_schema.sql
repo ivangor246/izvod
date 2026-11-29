@@ -84,3 +84,25 @@ CREATE TABLE IF NOT EXISTS izvod.material_feeds (
     feed_url text NOT NULL,
     PRIMARY KEY (material_id, feed_url)
 );
+
+CREATE TABLE IF NOT EXISTS izvod.events (
+    channel_id integer NOT NULL REFERENCES izvod.channels ON DELETE CASCADE,
+    id bigint GENERATED ALWAYS AS IDENTITY,
+    PRIMARY KEY (channel_id, id)
+);
+
+DO $migration$
+BEGIN
+    IF NOT EXISTS (
+        SELECT FROM pg_attribute WHERE attrelid = 'izvod.materials'::regclass
+            AND attname = 'event_id' AND NOT attisdropped
+    ) THEN
+        ALTER TABLE izvod.materials
+            ADD COLUMN event_id bigint,
+            ADD FOREIGN KEY (channel_id, event_id) REFERENCES izvod.events (channel_id, id);
+    END IF;
+END
+$migration$;
+
+CREATE INDEX IF NOT EXISTS materials_by_event ON izvod.materials (channel_id, event_id, id)
+    WHERE event_id IS NOT NULL;

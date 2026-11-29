@@ -209,6 +209,20 @@ Members are sorted by ID and groups by their lowest ID. The preview is returned 
 An invalid selection returns `422`. A missing material or one outside the channel returns `404`.
 Provider and configuration errors use the model probe's status codes. An invalid partition returns `502`.
 
+### Saved events
+
+Send reviewed groups to `POST /api/v1/channels/{id}/events`, for example `{"groups":[[11,23],[37]]}`.
+The batch accepts 1–8 distinct positive material IDs from the channel. Each group needs at least one member.
+The owner can use the preview response directly or edit the groups first. Saving makes no model request.
+
+The response is an array such as `[{"id":4,"material_ids":[11,23]},{"id":5,"material_ids":[37]}]`.
+Creating any event returns `201`. Repeating the same memberships in any order returns `200` and their existing IDs.
+A partial overlap with a saved event returns `409`. A missing material or one outside the channel returns `404`.
+Invalid groups return `422`. An error leaves the entire batch unchanged.
+
+`GET /api/v1/channels/{id}/events/{event_id}` reads one saved event and its sorted material IDs.
+An unknown event or one in another channel returns `404`. Both endpoints require an owner session.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

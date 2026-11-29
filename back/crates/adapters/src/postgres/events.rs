@@ -1,9 +1,15 @@
+use std::collections::HashMap;
+
 use anyhow::{Context, Result};
-use izvod_application::events::{EventMaterial, EventMaterialReader};
+use izvod_application::events::{
+    EventMaterial, EventMaterialReader, EventStore, ReviewedGroups, SaveEvents, SavedEvent,
+};
 use jiff::Timestamp;
 use sqlx::Row;
 
 use super::Postgres;
+
+const EVENT_MEMBERS: &str = "SELECT id FROM izvod.materials WHERE channel_id = $1 AND event_id = $2 ORDER BY id";
 
 impl EventMaterialReader for Postgres {
     async fn event_materials(&self, channel_id: i32, ids: &[i64]) -> Result<Vec<EventMaterial>> {
@@ -27,5 +33,139 @@ impl EventMaterialReader for Postgres {
                 })
             })
             .collect()
+    }
+}
+
+impl EventStore for Postgres {
+    async fn save_events(&self, channel_id: i32, groups: &ReviewedGroups) -> Result<SaveEvents> {
+        let ids: Vec<_> = groups.groups().iter().flatten().copied().collect();
+        let mut tx = self.pool.begin().await?;
+        // Acquire overlapping batches in the same order before inspecting membership.
+        let rows = sqlx::query_as::<_, (i64, Option<i64>)>(
+            "SELECT id, event_id FROM izvod.materials WHERE channel_id = $1 AND id = ANY($2)
+             ORDER BY id FOR NO KEY UPDATE",
+        )
+        .bind(channel_id)
+        .bind(&ids)
+        .fetch_all(&mut *tx)
+        .await?;
+        if rows.len() != ids.len() {
+            return Ok(SaveEvents::MissingMaterial);
+        }
+        let assigned: HashMap<_, _> = rows.into_iter().collect();
+        let mut events = Vec::with_capacity(groups.groups().len());
+        let mut created = false;
+        for group in groups.groups() {
+            let existing = group.iter().find_map(|id| assigned[id]);
+            let id = if let Some(id) = existing {
+                let members: Vec<i64> = sqlx::query_scalar(EVENT_MEMBERS)
+                    .bind(channel_id)
+                    .bind(id)
+                    .fetch_all(&mut *tx)
+                    .await?;
+                if members != *group {
+                    return Ok(SaveEvents::MembershipConflict);
+                }
+                id
+            } else {
+                let id: i64 = sqlx::query_scalar("INSERT INTO izvod.events (channel_id) VALUES ($1) RETURNING id")
+                    .bind(channel_id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+                sqlx::query("UPDATE izvod.materials SET event_id = $1 WHERE channel_id = $2 AND id = ANY($3)")
+                    .bind(id)
+                    .bind(channel_id)
+                    .bind(group)
+                    .execute(&mut *tx)
+                    .await?;
+                created = true;
+                id
+            };
+            events.push(SavedEvent {
+                id,
+                material_ids: group.clone(),
+            });
+        }
+        tx.commit().await?;
+        Ok(SaveEvents::Saved { events, created })
+    }
+
+    async fn find_event(&self, channel_id: i32, event_id: i64) -> Result<Option<SavedEvent>> {
+        let ids = sqlx::query_scalar(EVENT_MEMBERS)
+            .bind(channel_id)
+            .bind(event_id)
+            .fetch_all(&self.pool)
+            .await?;
+        Ok((!ids.is_empty()).then_some(SavedEvent {
+            id: event_id,
+            material_ids: ids,
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use izvod_application::channels::ChannelStore;
+    use izvod_domain::channels::ChannelSettings;
+
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "uses the isolated PostgreSQL database from make test-integration"]
+    async fn event_batches_are_atomic_scoped_and_repeatable() -> Result<()> {
+        let db = Postgres::connect().await?;
+        let channel = db.insert_channel(ChannelSettings::new("News", "Space")?).await?.id;
+        let other = db.insert_channel(ChannelSettings::new("Other", "Art")?).await?.id;
+        let mut ids: Vec<i64> = sqlx::query_scalar(
+            "INSERT INTO izvod.materials (channel_id, article_url, url_digest)
+             SELECT $1, url, sha256(convert_to(url, 'UTF8'))
+             FROM unnest(ARRAY['https://news.example/a','https://news.example/b','https://news.example/c']) AS url
+             RETURNING id",
+        )
+        .bind(channel)
+        .fetch_all(&db.pool)
+        .await?;
+        ids.sort_unstable();
+        let group = ReviewedGroups::new(vec![ids[1..].to_vec()]).unwrap();
+        let (a, b) = tokio::try_join!(db.save_events(channel, &group), db.save_events(channel, &group))?;
+        let (
+            SaveEvents::Saved {
+                events: first,
+                created: a,
+            },
+            SaveEvents::Saved {
+                events: second,
+                created: b,
+            },
+        ) = (a, b)
+        else {
+            anyhow::bail!("Both saves should succeed");
+        };
+        assert_ne!(a, b);
+        assert_eq!(first, second);
+        assert_eq!(first[0].material_ids, ids[1..]);
+        assert_eq!(db.find_event(channel, first[0].id).await?.unwrap(), first[0]);
+        assert!(db.find_event(other, first[0].id).await?.is_none());
+        assert!(matches!(
+            db.save_events(other, &group).await?,
+            SaveEvents::MissingMaterial
+        ));
+
+        let conflict = ReviewedGroups::new(vec![vec![ids[0]], vec![ids[1]]]).unwrap();
+        assert!(matches!(
+            db.save_events(channel, &conflict).await?,
+            SaveEvents::MembershipConflict
+        ));
+        let mixed = ReviewedGroups::new(vec![vec![ids[0]], ids[1..].to_vec()]).unwrap();
+        let SaveEvents::Saved { created: true, events } = db.save_events(channel, &mixed).await? else {
+            anyhow::bail!("The rolled-back group should be created on retry");
+        };
+        assert_eq!(events[1], first[0]);
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM izvod.events WHERE channel_id = $1")
+            .bind(channel)
+            .fetch_one(&db.pool)
+            .await?;
+        assert_eq!(count, 2);
+        Ok(())
     }
 }

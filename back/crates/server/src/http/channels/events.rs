@@ -3,7 +3,9 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
-use izvod_application::events::{self, EventGrouping, GroupingError};
+use izvod_application::events::{
+    self, EventGrouping, EventStore, GroupingError, ReviewedGroups, SaveEvents, SavedEvent,
+};
 use serde::Deserialize;
 
 use super::internal_error;
@@ -31,4 +33,42 @@ pub(super) async fn preview(
             GroupingError::Storage(error) => internal_error(error),
             GroupingError::Model(error) => model_error(error),
         })
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub(super) enum ReviewedBody {
+    Object { groups: Vec<Vec<i64>> },
+}
+
+pub(super) async fn save(
+    State(database): State<Postgres>,
+    Path(channel_id): Path<i32>,
+    Json(ReviewedBody::Object { groups }): Json<ReviewedBody>,
+) -> Result<(StatusCode, Json<Vec<SavedEvent>>), StatusCode> {
+    let reviewed = ReviewedGroups::new(groups).ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    match database
+        .save_events(channel_id, &reviewed)
+        .await
+        .map_err(internal_error)?
+    {
+        SaveEvents::MissingMaterial => Err(StatusCode::NOT_FOUND),
+        SaveEvents::MembershipConflict => Err(StatusCode::CONFLICT),
+        SaveEvents::Saved { events, created } => {
+            let status = if created { StatusCode::CREATED } else { StatusCode::OK };
+            Ok((status, Json(events)))
+        }
+    }
+}
+
+pub(super) async fn fetch(
+    State(database): State<Postgres>,
+    Path((channel_id, event_id)): Path<(i32, i64)>,
+) -> Result<Json<SavedEvent>, StatusCode> {
+    database
+        .find_event(channel_id, event_id)
+        .await
+        .map_err(internal_error)?
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
 }
