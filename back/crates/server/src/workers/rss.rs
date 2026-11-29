@@ -53,14 +53,17 @@ mod tests {
     async fn scheduled_workers_collect_a_due_subscription_once() -> Result<()> {
         let db = Postgres::connect().await?;
         let id = db.insert_channel(ChannelSettings::new("Scheduled", "News")?).await?.id;
-        let source = db.add_source(id, FeedUrl::parse("https://news.example/rss").unwrap()).await?;
+        let source = db
+            .add_source(id, FeedUrl::parse("https://news.example/rss").unwrap(), false)
+            .await?;
         assert!(matches!(source, AddSourceResult::Added(_)));
         assert!(!collect_next(&db, &FixtureFeed).await?);
 
         let schedule = CollectionSchedule {
             interval_minutes: NonZeroU32::new(60),
         };
-        db.update_collection_schedule(id, CollectionSource::Rss, schedule).await?;
+        db.update_collection_schedule(id, CollectionSource::Rss, schedule)
+            .await?;
         let (first, second) = tokio::try_join!(collect_next(&db, &FixtureFeed), collect_next(&db, &FixtureFeed))?;
         assert_ne!(first, second);
         assert!(!collect_next(&db, &FixtureFeed).await?);

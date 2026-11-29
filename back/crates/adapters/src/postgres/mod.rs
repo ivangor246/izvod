@@ -67,6 +67,9 @@ const INITIAL_SCHEMA_BEFORE_AUTO_CLASSIFICATION: &str =
 const INITIAL_SCHEMA_BEFORE_EVENT_EVIDENCE: &str =
     "d31cdcdd0bf4f8922d444d39b2dbc0835b237e81f81dfae360d3d143ea8e1a67df63ea4d5dc4782f189ee6f8ebd6cdb5";
 
+const INITIAL_SCHEMA_BEFORE_FEED_AUTHORITY: &str =
+    "77ac4d06644ee90f2ff8c613e90f91b1c1677a96f48636f0635a3add8ab20373adabaf9fd8c668a1bc3953de93cbc86f";
+
 #[derive(Clone)]
 pub struct Postgres {
     pool: PgPool,
@@ -108,8 +111,9 @@ impl Postgres {
                     decode($4, 'hex'), decode($5, 'hex'), decode($6, 'hex'),
                     decode($7, 'hex'), decode($8, 'hex'), decode($9, 'hex'),
                     decode($10, 'hex'), decode($11, 'hex'), decode($12, 'hex'), decode($13, 'hex'),
-                    decode($14, 'hex'), decode($15, 'hex'), decode($16, 'hex'), decode($17, 'hex')))
-                OR (version = 2 AND checksum = decode($18, 'hex'))
+                    decode($14, 'hex'), decode($15, 'hex'), decode($16, 'hex'), decode($17, 'hex'),
+                    decode($18, 'hex')))
+                OR (version = 2 AND checksum = decode($19, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -129,6 +133,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_EVENTS)
         .bind(INITIAL_SCHEMA_BEFORE_AUTO_CLASSIFICATION)
         .bind(INITIAL_SCHEMA_BEFORE_EVENT_EVIDENCE)
+        .bind(INITIAL_SCHEMA_BEFORE_FEED_AUTHORITY)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

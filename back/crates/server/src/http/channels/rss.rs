@@ -14,13 +14,18 @@ use super::internal_error;
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub(super) enum SourceRequest {
-    Object { url: String },
+    Object {
+        url: String,
+        #[serde(default)]
+        authoritative: bool,
+    },
 }
 
 #[derive(Serialize)]
 pub(super) struct SourceResponse {
     id: i32,
     url: String,
+    authoritative: bool,
 }
 
 impl From<RssSource> for SourceResponse {
@@ -28,6 +33,7 @@ impl From<RssSource> for SourceResponse {
         Self {
             id: source.id,
             url: source.url.as_str().to_owned(),
+            authoritative: source.authoritative,
         }
     }
 }
@@ -95,10 +101,14 @@ fn collection_error(error: CollectionError, channel_id: i32, source_id: i32) -> 
 pub(super) async fn add(
     State(database): State<Postgres>,
     Path(id): Path<i32>,
-    Json(SourceRequest::Object { url }): Json<SourceRequest>,
+    Json(SourceRequest::Object { url, authoritative }): Json<SourceRequest>,
 ) -> Result<(StatusCode, Json<SourceResponse>), StatusCode> {
     let url = FeedUrl::parse(&url).ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-    match database.add_source(id, url).await.map_err(internal_error)? {
+    match database
+        .add_source(id, url, authoritative)
+        .await
+        .map_err(internal_error)?
+    {
         AddSourceResult::Added(source) => Ok((StatusCode::CREATED, Json(source.into()))),
         AddSourceResult::AlreadySubscribed => Err(StatusCode::CONFLICT),
         AddSourceResult::ChannelNotFound => Err(StatusCode::NOT_FOUND),
@@ -117,11 +127,33 @@ pub(super) async fn list(
     Ok(Json(sources.into_iter().map(SourceResponse::from).collect()))
 }
 
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub(super) enum AuthorityRequest {
+    Object { authoritative: bool },
+}
+
+pub(super) async fn set_authority(
+    State(database): State<Postgres>,
+    Path((channel, source)): Path<(i32, i32)>,
+    Json(AuthorityRequest::Object { authoritative }): Json<AuthorityRequest>,
+) -> Result<Json<SourceResponse>, StatusCode> {
+    let updated = database
+        .set_authority(channel, source, authoritative)
+        .await
+        .map_err(internal_error)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(updated.into()))
+}
+
 pub(super) async fn remove(
     State(database): State<Postgres>,
     Path((channel_id, source_id)): Path<(i32, i32)>,
 ) -> Result<StatusCode, StatusCode> {
-    let removed = database.remove_source(channel_id, source_id).await.map_err(internal_error)?;
+    let removed = database
+        .remove_source(channel_id, source_id)
+        .await
+        .map_err(internal_error)?;
     if removed {
         Ok(StatusCode::NO_CONTENT)
     } else {

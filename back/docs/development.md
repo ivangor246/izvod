@@ -112,6 +112,11 @@ The response returns `201` with the subscription ID and normalized URL. Use publ
 without embedded credentials. Fragments are removed and the normalized URL is limited to 2,048 bytes.
 An invalid address returns `422`. A duplicate address in the same channel returns `409`.
 
+The optional boolean `authoritative` defaults to false. The subscription and list responses include this field.
+An owner can update it with `PUT /api/v1/channels/{id}/rss-sources/{source_id}/authority` and
+`{"authoritative":true}` or `{"authoritative":false}`. Success returns the updated subscription.
+A missing subscription or one in another channel returns `404`. An invalid body returns `422`.
+
 `GET` on the same path lists subscriptions by ID. `DELETE /api/v1/channels/{id}/rss-sources/{source_id}`
 removes that channel's subscription and returns `204`. All three operations require an owner session.
 A missing channel or subscription returns `404`.
@@ -264,7 +269,13 @@ central claim against its collected sources. One model request includes the eigh
 members of a smaller event), their article URLs, publication dates, up to 1 KiB per title and 4 KiB of text per
 article. The model works from these excerpts. The check makes no additional web searches.
 
-The response contains `report`, `total_materials`, and `policy_accepted`. The report includes `claim`, `reason`,
+The response contains `report`, `total_materials`, `authoritative_material_ids`, and `policy_accepted`.
+The authority list identifies reviewed materials whose stored title, body, and publication date were supplied by
+a currently authoritative channel feed. One such supporting material can satisfy any of the three evidence policies.
+Changing or removing the subscription takes effect on the next read. After upgrading, a feed must deliver a matching
+entry again for its earlier material to qualify.
+
+The report includes `claim`, `reason`,
 nullable confidence `score` (0–100), `provider`, `model`, `checked_at`, and `sources`. Each source includes its
 `material_id`, saved `article_url`, `role` (primary, supporting, contradicting, or inconclusive), and nullable
 `origin_id`. Supporting reports attributed to the same original reporting share one representative material ID.

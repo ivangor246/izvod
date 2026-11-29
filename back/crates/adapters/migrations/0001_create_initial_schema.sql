@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS izvod.rss_sources (
 );
 
 ALTER TABLE izvod.rss_sources
+    ADD COLUMN IF NOT EXISTS authoritative boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS last_attempt_at timestamptz,
     ADD COLUMN IF NOT EXISTS lease_until timestamptz;
 
@@ -87,6 +88,9 @@ CREATE TABLE IF NOT EXISTS izvod.material_feeds (
     feed_url text NOT NULL,
     PRIMARY KEY (material_id, feed_url)
 );
+
+ALTER TABLE izvod.material_feeds
+    ADD COLUMN IF NOT EXISTS matches_saved_content boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS izvod.events (
     channel_id integer NOT NULL REFERENCES izvod.channels ON DELETE CASCADE,

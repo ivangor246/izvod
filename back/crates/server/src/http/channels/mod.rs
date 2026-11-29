@@ -125,6 +125,10 @@ pub(super) fn router(
         .route("/api/v1/channels/{id}/rss-sources", get(rss::list).post(rss::add))
         .route("/api/v1/channels/{id}/rss-sources/{source_id}", delete(rss::remove))
         .route(
+            "/api/v1/channels/{id}/rss-sources/{source_id}/authority",
+            put(rss::set_authority),
+        )
+        .route(
             "/api/v1/channels/{id}/rss-sources/{source_id}/entries",
             get(rss::entries).post(rss::collect).layer(Extension(documents)),
         )

@@ -77,10 +77,16 @@ pub struct EventEvidence {
     pub report: EvidenceReport,
     pub total_materials: i64,
     pub policy_accepted: bool,
+    pub authoritative_material_ids: Vec<i64>,
 }
 
 impl EvidenceReport {
-    pub fn evaluate(self, policy: EvidencePolicy, total_materials: i64) -> EventEvidence {
+    pub fn evaluate(
+        self,
+        policy: EvidencePolicy,
+        total_materials: i64,
+        authoritative_material_ids: Vec<i64>,
+    ) -> EventEvidence {
         let sources: Vec<_> = self
             .sources
             .iter()
@@ -89,7 +95,7 @@ impl EvidenceReport {
             .map(|source| SupportingSource {
                 origin_id: source.origin_id,
                 is_primary: source.role == SourceRole::Primary,
-                is_authoritative_for_channel: false,
+                is_authoritative_for_channel: authoritative_material_ids.contains(&source.material_id),
             })
             .collect();
         let evidence = DraftEvidence {
@@ -102,6 +108,7 @@ impl EvidenceReport {
             policy_accepted: complete && policy.accepts(&evidence),
             total_materials,
             report: self,
+            authoritative_material_ids,
         }
     }
 }
@@ -167,14 +174,14 @@ pub trait EvidenceChecker {
 
 pub trait EvidenceStore {
     fn evidence_sample(&self, channel: i32, event: i64) -> impl Future<Output = Result<Option<EvidenceSample>>> + Send;
-    /// Returns the current policy on save, or None if event membership changed.
+    /// Evaluates the saved report against current settings, or returns None if event membership changed.
     fn save_evidence(
         &self,
         channel: i32,
         event: i64,
         total: i64,
         report: &EvidenceReport,
-    ) -> impl Future<Output = Result<Option<EvidencePolicy>>> + Send;
+    ) -> impl Future<Output = Result<Option<EventEvidence>>> + Send;
     fn saved_evidence(&self, channel: i32, event: i64) -> impl Future<Output = Result<Option<EventEvidence>>> + Send;
 }
 
@@ -212,12 +219,11 @@ pub async fn check_event(
     let report = analysis
         .into_report(citations, &model, checked_at)
         .map_err(EvidenceError::Model)?;
-    let policy = store
+    store
         .save_evidence(channel, event, sample.total_materials, &report)
         .await
         .map_err(EvidenceError::Storage)?
-        .ok_or(EvidenceError::MembershipChanged)?;
-    Ok(report.evaluate(policy, sample.total_materials))
+        .ok_or(EvidenceError::MembershipChanged)
 }
 
 #[cfg(test)]
@@ -255,15 +261,15 @@ mod tests {
         let policy = EvidencePolicy::TwoIndependentSources;
         let checked = report([Some(1), Some(2)], SourceRole::Supporting)
             .unwrap()
-            .evaluate(policy, 2);
+            .evaluate(policy, 2, vec![]);
         assert!(checked.policy_accepted);
         assert_eq!(checked.report.sources[0].article_url, "first");
-        assert!(!checked.report.evaluate(policy, 3).policy_accepted);
+        assert!(!checked.report.evaluate(policy, 3, vec![]).policy_accepted);
         for origin in [Some(1), None] {
             assert!(
                 !report([Some(1), origin], SourceRole::Supporting)
                     .unwrap()
-                    .evaluate(policy, 2)
+                    .evaluate(policy, 2, vec![])
                     .policy_accepted
             );
         }
@@ -271,9 +277,24 @@ mod tests {
         assert!(
             !report([Some(1), None], SourceRole::Contradicting)
                 .unwrap()
-                .evaluate(high_score, 2)
+                .evaluate(high_score, 2, vec![])
                 .policy_accepted
         );
+    }
+
+    #[test]
+    fn authoritative_sources_must_support_the_claim_and_cannot_override_review() {
+        let policy = EvidencePolicy::TwoIndependentSources;
+        let evaluate = |role, total, authoritative| {
+            report([None, None], role)
+                .unwrap()
+                .evaluate(policy, total, authoritative)
+                .policy_accepted
+        };
+        assert!(evaluate(SourceRole::Supporting, 2, vec![2]));
+        assert!(!evaluate(SourceRole::Supporting, 3, vec![2]));
+        assert!(!evaluate(SourceRole::Inconclusive, 2, vec![2]));
+        assert!(!evaluate(SourceRole::Contradicting, 2, vec![1]));
     }
 
     #[test]

@@ -83,7 +83,9 @@ citation links from the collected evidence.
 An event evidence check compares a central claim against collected articles. The model classifies each excerpt
 and identifies shared reporting origins. The application validates the material IDs, supplies the stored citation URLs,
 and evaluates the channel policy. It retains the report when the event grows. Only full membership coverage can
-satisfy the policy. The model cannot designate a source as authoritative for the channel.
+satisfy the policy. The owner designates authoritative RSS subscriptions per channel.
+Collection records whether a feed ever supplied the stored version of each article. Evaluation uses current
+subscriptions and these recorded matches, including when the owner reads an existing report.
 
 Corroboration requires two known, distinct reporting origins. Syndicated copies share the original report's origin.
 Score thresholds use whole percentages from 0 to 100, inclusive. Meeting a score threshold requires a model score

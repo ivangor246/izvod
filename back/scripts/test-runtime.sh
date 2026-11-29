@@ -326,11 +326,21 @@ assert request("GET", feeds, 200) == []
 request("POST", feeds, 422, {"url": "/feed"})
 request("POST", feeds, 422, [feed["url"]])
 source = request("POST", feeds, 201, {"url": "https://EXAMPLE.org:443/feed.xml#top"})
-assert source["url"] == feed["url"]
+assert source["url"] == feed["url"] and source["authoritative"] is False
 request("POST", feeds, 409, feed)
-other_source = request("POST", other_feeds, 201, feed)
+other_source = request("POST", other_feeds, 201, {**feed, "authoritative": True})
+assert other_source["authoritative"] is True
 assert request("GET", feeds, 200) == [source]
 subscription = f"{feeds}/{source['id']}"
+authority = f"{subscription}/authority"
+trusted = {"authoritative": True}
+request("PUT", authority, 401, trusted, authenticated=False)
+request("PUT", f"{other_feeds}/{source['id']}/authority", 404, trusted)
+for invalid in [{}, [True], {"authoritative": None}, {"authoritative": "yes"}]:
+    request("PUT", authority, 422, invalid)
+assert request("PUT", authority, 200, trusted) == {**source, **trusted}
+assert request("GET", feeds, 200) == [{**source, **trusted}]
+assert request("PUT", authority, 200, {"authoritative": False}) == source
 request("GET", f"{subscription}/entries", 401, authenticated=False)
 request("GET", f"{other_feeds}/{source['id']}/entries", 404)
 request("POST", f"{subscription}/entries", 401, authenticated=False)
@@ -367,6 +377,22 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.rss_sources DROP COLUMN authoritative;
+        ALTER TABLE izvod.material_feeds DROP COLUMN matches_saved_content;
+        WITH legacy AS (
+            INSERT INTO izvod.materials (channel_id, article_url, url_digest, title)
+            SELECT channel_id, 'https://example.org/legacy', sha256(convert_to('https://example.org/legacy', 'UTF8')),
+                'Legacy report' FROM izvod.rss_sources ORDER BY id LIMIT 1 RETURNING id, channel_id
+        )
+        INSERT INTO izvod.material_feeds (material_id, feed_url)
+        SELECT legacy.id, s.url FROM legacy JOIN izvod.rss_sources s ON s.channel_id = legacy.channel_id;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '77ac4d06644ee90f2ff8c613e90f91b1c1677a96f48636f0635a3add8ab20373adabaf9fd8c668a1bc3953de93cbc86f',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT bool_and(NOT authoritative) FROM izvod.rss_sources'
+    database_true 'SELECT bool_and(NOT matches_saved_content) FROM izvod.material_feeds'
+
     database_query "ALTER TABLE izvod.events DROP COLUMN evidence;
         UPDATE public._izvod_migrations SET checksum = decode(
             'd31cdcdd0bf4f8922d444d39b2dbc0835b237e81f81dfae360d3d143ea8e1a67df63ea4d5dc4782f189ee6f8ebd6cdb5',

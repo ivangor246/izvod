@@ -2,10 +2,9 @@ use anyhow::Result;
 use izvod_application::events::evidence::{
     Article, EventEvidence, EvidenceReport, EvidenceSample, EvidenceStore, MAX_REPORTS,
 };
-use izvod_domain::evidence::EvidencePolicy;
 use jiff::Timestamp;
-use sqlx::Row;
 use sqlx::types::Json;
+use sqlx::{PgConnection, Row};
 
 use super::{Postgres, lock_channel};
 use crate::postgres::channels::decode_policy;
@@ -49,47 +48,61 @@ impl EvidenceStore for Postgres {
         event: i64,
         total: i64,
         report: &EvidenceReport,
-    ) -> Result<Option<EvidencePolicy>> {
+    ) -> Result<Option<EventEvidence>> {
         let mut tx = self.pool.begin().await?;
         if !lock_channel(&mut tx, channel).await? {
             return Ok(None);
         }
         // Event membership is append-only; every attachment uses the same channel lock.
-        let row = sqlx::query_as::<_, (String, Option<i16>)>(
-            "UPDATE izvod.events e SET evidence = $4 FROM izvod.channels c
-             WHERE c.id = $1 AND e.channel_id = c.id AND e.id = $2
-               AND (SELECT count(*) FROM izvod.materials WHERE channel_id = $1 AND event_id = $2) = $3
-             RETURNING c.evidence_mode, c.minimum_evidence_score",
+        let updated = sqlx::query(
+            "UPDATE izvod.events SET evidence = $4 WHERE channel_id = $1 AND id = $2
+               AND (SELECT count(*) FROM izvod.materials WHERE channel_id = $1 AND event_id = $2) = $3",
         )
         .bind(channel)
         .bind(event)
         .bind(total)
         .bind(Json(report))
-        .fetch_optional(&mut *tx)
+        .execute(&mut *tx)
         .await?;
-        let policy = row.map(decode_policy).transpose()?;
+        if updated.rows_affected() == 0 {
+            return Ok(None);
+        }
+        let saved = read_evidence(&mut tx, channel, event).await?;
         tx.commit().await?;
-        Ok(policy)
+        Ok(saved)
     }
 
     async fn saved_evidence(&self, channel: i32, event: i64) -> Result<Option<EventEvidence>> {
-        let row = sqlx::query(
-            "SELECT e.evidence, c.evidence_mode, c.minimum_evidence_score,
+        read_evidence(&mut *self.pool.acquire().await?, channel, event).await
+    }
+}
+
+async fn read_evidence(connection: &mut PgConnection, channel: i32, event: i64) -> Result<Option<EventEvidence>> {
+    let row = sqlx::query(
+        "SELECT e.evidence, c.evidence_mode, c.minimum_evidence_score,
+                 ARRAY(SELECT source.material_id
+                       FROM jsonb_to_recordset(e.evidence->'sources') AS source(material_id bigint)
+                       WHERE EXISTS (
+                           SELECT FROM izvod.material_feeds f JOIN izvod.rss_sources s
+                             ON s.channel_id = e.channel_id AND s.url = f.feed_url
+                           WHERE f.material_id = source.material_id AND f.matches_saved_content AND s.authoritative
+                       ) ORDER BY source.material_id) AS authoritative_ids,
                  (SELECT count(*) FROM izvod.materials WHERE channel_id = $1 AND event_id = $2) AS total
              FROM izvod.events e JOIN izvod.channels c ON c.id = e.channel_id
              WHERE e.channel_id = $1 AND e.id = $2 AND e.evidence IS NOT NULL",
-        )
-        .bind(channel)
-        .bind(event)
-        .fetch_optional(&self.pool)
-        .await?;
-        row.map(|row| {
-            let report: Json<EvidenceReport> = row.try_get("evidence")?;
-            let policy = decode_policy((row.try_get("evidence_mode")?, row.try_get("minimum_evidence_score")?))?;
-            Ok(report.0.evaluate(policy, row.try_get("total")?))
-        })
-        .transpose()
-    }
+    )
+    .bind(channel)
+    .bind(event)
+    .fetch_optional(connection)
+    .await?;
+    row.map(|row| {
+        let report: Json<EvidenceReport> = row.try_get("evidence")?;
+        let policy = decode_policy((row.try_get("evidence_mode")?, row.try_get("minimum_evidence_score")?))?;
+        Ok(report
+            .0
+            .evaluate(policy, row.try_get("total")?, row.try_get("authoritative_ids")?))
+    })
+    .transpose()
 }
 
 #[cfg(test)]
@@ -98,9 +111,54 @@ mod tests {
     use izvod_application::events::assignment::{AssignmentStore, Decision};
     use izvod_application::events::evidence::{CitedFinding, Finding, SourceRole};
     use izvod_application::events::{EventStore, ReviewedGroups, SaveEvents};
+    use izvod_application::rss::collection::MaterialStore;
+    use izvod_application::rss::{AddSourceResult, RssSourceStore};
     use izvod_domain::channels::ChannelSettings;
+    use izvod_domain::evidence::EvidencePolicy;
+    use izvod_domain::rss::{FeedEntry, FeedUrl};
+    use izvod_domain::web_url::WebUrl;
 
     use super::*;
+
+    async fn check_feed_authority(
+        db: &Postgres,
+        channel: i32,
+        other: i32,
+        event: i64,
+        article: &Article,
+    ) -> Result<()> {
+        let url = "https://example.org/feed";
+        let AddSourceResult::Added(feed) = db.add_source(channel, FeedUrl::parse(url).unwrap(), false).await? else {
+            anyhow::bail!("Expected a new RSS source");
+        };
+        db.add_source(other, FeedUrl::parse(url).unwrap(), true).await?;
+        let mut entry = FeedEntry {
+            article_url: WebUrl::parse(&article.article_url).unwrap(),
+            title: Some("Another headline".into()),
+            body: article.body.clone(),
+            published_at: None,
+        };
+        db.set_authority(channel, feed.id, true).await?;
+        db.save_entries(channel, feed.id, std::slice::from_ref(&entry)).await?;
+        let saved = db.saved_evidence(channel, event).await?.unwrap();
+        assert!(saved.authoritative_material_ids.is_empty());
+        assert!(!saved.policy_accepted);
+
+        entry.title.clone_from(&article.title);
+        db.save_entries(channel, feed.id, std::slice::from_ref(&entry)).await?;
+        entry.title = Some("A later revision".into());
+        db.save_entries(channel, feed.id, &[entry]).await?;
+        let saved = db.saved_evidence(channel, event).await?.unwrap();
+        assert_eq!(saved.authoritative_material_ids, [article.id]);
+        assert!(saved.policy_accepted);
+
+        db.set_authority(channel, feed.id, false).await?;
+        assert!(!db.saved_evidence(channel, event).await?.unwrap().policy_accepted);
+        db.set_authority(channel, feed.id, true).await?;
+        assert!(db.remove_source(channel, feed.id).await?);
+        assert!(!db.saved_evidence(channel, event).await?.unwrap().policy_accepted);
+        Ok(())
+    }
 
     #[tokio::test]
     #[ignore = "uses the isolated PostgreSQL database from make test-integration"]
@@ -109,8 +167,8 @@ mod tests {
         let channel = db.insert_channel(ChannelSettings::new("News", "Space")?).await?.id;
         let other = db.insert_channel(ChannelSettings::new("Other", "Science")?).await?.id;
         let ids: Vec<i64> = sqlx::query_scalar(
-            "INSERT INTO izvod.materials (channel_id, article_url, url_digest)
-             SELECT $1, url, sha256(convert_to(url, 'UTF8')) FROM
+            "INSERT INTO izvod.materials (channel_id, article_url, title, url_digest)
+             SELECT $1, url, 'Flight log', sha256(convert_to(url, 'UTF8')) FROM
              (SELECT 'https://example.org/' || n AS url FROM generate_series(1, 9) n) urls RETURNING id",
         )
         .bind(channel)
@@ -140,16 +198,18 @@ mod tests {
                 },
             }],
         };
-        assert_eq!(
+        assert!(
             db.save_evidence(channel, event, sample.total_materials, &report)
-                .await?,
-            Some(EvidencePolicy::default())
+                .await?
+                .unwrap()
+                .policy_accepted
         );
         assert!(db.saved_evidence(channel, event).await?.unwrap().policy_accepted);
         assert!(db.saved_evidence(other, event).await?.is_none());
         db.update_evidence_policy(channel, EvidencePolicy::TwoIndependentSources)
             .await?;
         assert!(!db.saved_evidence(channel, event).await?.unwrap().policy_accepted);
+        check_feed_authority(&db, channel, other, event, &sample.articles[0]).await?;
         db.update_evidence_policy(channel, EvidencePolicy::default()).await?;
         for id in &ids[1..] {
             db.assign(channel, *id, Decision::Reviewed(event)).await?;

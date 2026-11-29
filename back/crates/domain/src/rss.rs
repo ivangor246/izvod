@@ -20,6 +20,7 @@ impl FeedUrl {
 pub struct RssSource {
     pub id: i32,
     pub url: FeedUrl,
+    pub authoritative: bool,
 }
 
 #[derive(Debug)]

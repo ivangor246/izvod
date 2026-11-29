@@ -145,22 +145,29 @@ impl MaterialStore for Postgres {
         )
         .bind(channel_id)
         .bind(&urls)
-        .bind(titles)
-        .bind(bodies)
-        .bind(dates)
+        .bind(&titles)
+        .bind(&bodies)
+        .bind(&dates)
         .execute(&mut *tx)
         .await
         .context("Could not save collected materials")?
         .rows_affected();
 
         sqlx::query(
-            "INSERT INTO izvod.material_feeds (material_id, feed_url)
-             SELECT m.id, $3 FROM (SELECT DISTINCT unnest($2::text[]) AS url) AS entries
-             JOIN izvod.materials m ON m.channel_id = $1 AND m.url_digest = sha256(convert_to(entries.url, 'UTF8'))
-             ORDER BY m.id ON CONFLICT DO NOTHING",
+            "INSERT INTO izvod.material_feeds AS saved (material_id, feed_url, matches_saved_content)
+             SELECT m.id, $6, bool_or(m.title IS NOT DISTINCT FROM e.title AND m.body IS NOT DISTINCT FROM e.body
+                 AND m.published_at IS NOT DISTINCT FROM e.published::timestamptz)
+             FROM unnest($2::text[], $3::text[], $4::text[], $5::text[]) e(url, title, body, published)
+             JOIN izvod.materials m ON m.channel_id = $1 AND m.url_digest = sha256(convert_to(e.url, 'UTF8'))
+             GROUP BY m.id ORDER BY m.id
+             ON CONFLICT (material_id, feed_url) DO UPDATE SET matches_saved_content = true
+             WHERE excluded.matches_saved_content AND NOT saved.matches_saved_content",
         )
         .bind(channel_id)
-        .bind(&urls)
+        .bind(urls)
+        .bind(titles)
+        .bind(bodies)
+        .bind(dates)
         .bind(feed_url)
         .execute(&mut *tx)
         .await
@@ -204,7 +211,7 @@ mod tests {
     }
 
     async fn subscribe(db: &Postgres, channel: i32, url: &str) -> Result<i32> {
-        match db.add_source(channel, FeedUrl::parse(url).unwrap()).await? {
+        match db.add_source(channel, FeedUrl::parse(url).unwrap(), false).await? {
             AddSourceResult::Added(source) => Ok(source.id),
             _ => anyhow::bail!("Expected a new subscription"),
         }
