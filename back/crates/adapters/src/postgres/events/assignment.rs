@@ -6,7 +6,7 @@ use sqlx::PgConnection;
 
 use super::{Postgres, create_event, lock_channel};
 
-async fn candidates(connection: &mut PgConnection, channel_id: i32) -> Result<Vec<Candidate>> {
+pub(super) async fn candidates(connection: &mut PgConnection, channel_id: i32) -> Result<Vec<Candidate>> {
     let rows: Vec<(i64, i64)> = sqlx::query_as(
         "SELECT e.id, latest.id FROM izvod.events e
          CROSS JOIN LATERAL (
@@ -52,52 +52,65 @@ impl AssignmentStore for Postgres {
         if !lock_channel(&mut tx, channel_id).await? {
             return Ok(Assignment::Missing);
         }
-        if let Decision::Reviewed(id) = decision {
-            let exists: bool =
-                sqlx::query_scalar("SELECT EXISTS (SELECT FROM izvod.events WHERE channel_id = $1 AND id = $2)")
-                    .bind(channel_id)
-                    .bind(id)
-                    .fetch_one(&mut *tx)
-                    .await?;
-            if !exists {
-                return Ok(Assignment::Missing);
-            }
-        }
-        match material_event(&mut tx, channel_id, material_id).await? {
-            MaterialEvent::Missing => return Ok(Assignment::Missing),
-            MaterialEvent::Assigned(id) => {
-                return Ok(match decision {
-                    Decision::Reviewed(requested) if requested != id => Assignment::Conflict,
-                    _ => Assignment::Assigned(id),
-                });
-            }
-            MaterialEvent::Unassigned => {}
-        }
-        let id = match decision {
-            Decision::Reviewed(id) => id,
-            Decision::Matched {
-                event_id,
-                candidates: expected,
-            } => {
-                if candidates(&mut tx, channel_id).await? != expected {
-                    return Ok(Assignment::Conflict);
-                }
-                match event_id {
-                    Some(id) if expected.iter().any(|candidate| candidate.event_id == id) => id,
-                    Some(_) => return Ok(Assignment::Conflict),
-                    None => create_event(&mut tx, channel_id).await?,
-                }
-            }
-        };
-        sqlx::query("UPDATE izvod.materials SET event_id = $1 WHERE channel_id = $2 AND id = $3")
-            .bind(id)
-            .bind(channel_id)
-            .bind(material_id)
-            .execute(&mut *tx)
-            .await?;
+        let result = assign_locked(&mut tx, channel_id, material_id, decision).await?;
         tx.commit().await?;
-        Ok(Assignment::Assigned(id))
+        Ok(result)
     }
+}
+
+pub(super) async fn assign_locked(
+    connection: &mut PgConnection,
+    channel_id: i32,
+    material_id: i64,
+    decision: Decision<'_>,
+) -> Result<Assignment> {
+    if let Decision::Reviewed(id) = decision {
+        let exists: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT FROM izvod.events WHERE channel_id = $1 AND id = $2)")
+                .bind(channel_id)
+                .bind(id)
+                .fetch_one(&mut *connection)
+                .await?;
+        if !exists {
+            return Ok(Assignment::Missing);
+        }
+    }
+    match material_event(connection, channel_id, material_id).await? {
+        MaterialEvent::Missing => return Ok(Assignment::Missing),
+        MaterialEvent::Assigned(id) => {
+            return Ok(match decision {
+                Decision::Reviewed(requested) if requested != id => Assignment::Conflict,
+                _ => Assignment::Assigned(id),
+            });
+        }
+        MaterialEvent::Unassigned => {}
+    }
+    let id = match decision {
+        Decision::Reviewed(id) => id,
+        Decision::Matched {
+            event_id,
+            candidates: expected,
+        } => {
+            if candidates(connection, channel_id).await? != expected {
+                return Ok(Assignment::Conflict);
+            }
+            match event_id {
+                Some(id) if expected.iter().any(|candidate| candidate.event_id == id) => id,
+                Some(_) => return Ok(Assignment::Conflict),
+                None => create_event(connection, channel_id).await?,
+            }
+        }
+    };
+    sqlx::query(
+        "UPDATE izvod.materials SET event_id = $1, classification_available_at = NULL,
+                         classification_review_required = false WHERE channel_id = $2 AND id = $3",
+    )
+    .bind(id)
+    .bind(channel_id)
+    .bind(material_id)
+    .execute(&mut *connection)
+    .await?;
+    Ok(Assignment::Assigned(id))
 }
 
 #[cfg(test)]

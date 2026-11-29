@@ -1,4 +1,7 @@
 mod assignment;
+mod scheduled;
+
+pub use scheduled::ClassificationLease;
 
 use std::collections::HashMap;
 
@@ -91,12 +94,15 @@ impl EventStore for Postgres {
                 id
             } else {
                 let id = create_event(&mut tx, channel_id).await?;
-                sqlx::query("UPDATE izvod.materials SET event_id = $1 WHERE channel_id = $2 AND id = ANY($3)")
-                    .bind(id)
-                    .bind(channel_id)
-                    .bind(group)
-                    .execute(&mut *tx)
-                    .await?;
+                sqlx::query(
+                    "UPDATE izvod.materials SET event_id = $1, classification_available_at = NULL,
+                             classification_review_required = false WHERE channel_id = $2 AND id = ANY($3)",
+                )
+                .bind(id)
+                .bind(channel_id)
+                .bind(group)
+                .execute(&mut *tx)
+                .await?;
                 created = true;
                 id
             };

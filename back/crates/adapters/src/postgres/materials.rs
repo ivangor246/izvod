@@ -18,6 +18,8 @@ fn summary(row: &PgRow) -> Result<MaterialSummary> {
         id: row.try_get("id")?,
         article_url: row.try_get("article_url")?,
         title: row.try_get("title")?,
+        event_id: row.try_get("event_id")?,
+        classification_review_required: row.try_get("classification_review_required")?,
     })
 }
 
@@ -29,7 +31,7 @@ impl MaterialReader for Postgres {
         limit: NonZeroU8,
     ) -> Result<Option<Vec<MaterialSummary>>> {
         let rows = sqlx::query(
-            "SELECT id, article_url, title FROM izvod.materials
+            "SELECT id, article_url, title, event_id, classification_review_required FROM izvod.materials
              WHERE channel_id = $1 AND ($2::bigint IS NULL OR id < $2) ORDER BY id DESC LIMIT $3",
         )
         .bind(channel_id)
@@ -50,7 +52,7 @@ impl MaterialReader for Postgres {
 
     async fn find_material(&self, channel_id: i32, material_id: i64) -> Result<Option<MaterialDetails>> {
         let row = sqlx::query(
-            "SELECT id, article_url, title, body,
+            "SELECT id, article_url, title, event_id, classification_review_required, body,
                     (extract(epoch FROM published_at) * 1000000)::bigint AS published_us,
                     (extract(epoch FROM collected_at) * 1000000)::bigint AS collected_us,
                     ARRAY(SELECT feed_url FROM izvod.material_feeds WHERE material_id = m.id ORDER BY feed_url)
@@ -275,7 +277,12 @@ mod tests {
 
         let article = "https://news.example/article";
         let failed = "https://news.example/unavailable";
-        let hits = [hit(&material.summary.article_url), hit(failed), hit(article), hit(article)];
+        let hits = [
+            hit(&material.summary.article_url),
+            hit(failed),
+            hit(article),
+            hit(article),
+        ];
         let report = collect(&db, &FixtureArticles, channel, &hits).await?;
         assert_eq!((report.inserted, report.skipped), (1, 2));
         assert_eq!(report.failed_urls, [failed]);

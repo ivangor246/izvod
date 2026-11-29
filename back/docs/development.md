@@ -160,7 +160,8 @@ results eligible for collection. Each insert commits separately, so a retry skip
 ### Collected materials
 
 `GET /api/v1/channels/{id}/materials` lists saved materials in descending ID order. Each item contains `id`,
-`article_url`, and `title`. The default page size is 50. Set `limit` to 1–100 and pass the last ID from the
+`article_url`, `title`, nullable `event_id`, and `classification_review_required`.
+The default page size is 50. Set `limit` to 1–100 and pass the last ID from the
 previous page as `before_id` to continue. For example, `?limit=20&before_id=135` returns IDs below 135.
 An empty page returns `[]`. Invalid pagination parameters return `400`.
 
@@ -240,6 +241,21 @@ the first event without calling the model. Classifying an assigned material retu
 Success returns the same membership object as explicit attachment. Multiple matching events return `409` for owner
 review. If the candidate list changes during inference, the server returns `409` and the owner can retry.
 A concurrent assignment of the material is preserved. Model errors use the grouping preview's status codes.
+
+### Automatic event classification
+
+An owner can enable background grouping with `PUT /api/v1/channels/{id}/classification-settings` and
+`{"enabled":true}`. Use `GET` to read the setting. It defaults to false. Enabling it includes existing unassigned
+materials. A manual or automatic assessment must match the channel's current topic and rate all three criteria
+`medium` or `high`. After a topic change, reassess an older article to make it eligible for the new topic.
+
+The worker uses the same candidate window and matching rules as manual classification. Comparing against existing
+events requires a configured model and can consume provider quota. A changed candidate list can retry after five
+seconds, a failed comparison after 15 minutes, and an interrupted attempt after its two-minute lease expires.
+Disabling grouping prevents the worker from saving an in-flight result while the setting is disabled.
+
+Multiple matches set `classification_review_required` in the material list and detail. The worker skips the material
+until the owner assigns it or saves a new assessment. The owner can also retry the manual classification endpoint.
 
 ## Runtime and migrations
 

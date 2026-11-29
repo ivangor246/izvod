@@ -34,6 +34,8 @@ pub(super) struct SummaryResponse {
     id: i64,
     article_url: String,
     title: Option<String>,
+    event_id: Option<i64>,
+    classification_review_required: bool,
 }
 
 impl From<MaterialSummary> for SummaryResponse {
@@ -42,6 +44,8 @@ impl From<MaterialSummary> for SummaryResponse {
             id: material.id,
             article_url: material.article_url,
             title: material.title,
+            event_id: material.event_id,
+            classification_review_required: material.classification_review_required,
         }
     }
 }

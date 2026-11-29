@@ -31,13 +31,16 @@ impl AssessmentStore for Postgres {
     }
 
     async fn save_assessment(&self, channel_id: i32, material_id: i64, assessment: &SavedAssessment) -> Result<bool> {
-        let updated = sqlx::query("UPDATE izvod.materials SET assessment = $3 WHERE channel_id = $1 AND id = $2")
-            .bind(channel_id)
-            .bind(material_id)
-            .bind(Json(assessment))
-            .execute(&self.pool)
-            .await
-            .context("Could not save the material assessment")?;
+        let updated = sqlx::query(
+            "UPDATE izvod.materials SET assessment = $3, classification_available_at = NULL,
+                         classification_review_required = false WHERE channel_id = $1 AND id = $2",
+        )
+        .bind(channel_id)
+        .bind(material_id)
+        .bind(Json(assessment))
+        .execute(&self.pool)
+        .await
+        .context("Could not save the material assessment")?;
         Ok(updated.rows_affected() == 1)
     }
 

@@ -1,4 +1,4 @@
-mod assessment_settings;
+mod automation_settings;
 mod collection_schedule;
 mod events;
 mod evidence;
@@ -84,7 +84,15 @@ pub(super) fn router(
         )
         .route(
             "/api/v1/channels/{id}/assessment-settings",
-            get(assessment_settings::fetch).put(assessment_settings::update),
+            get(automation_settings::fetch)
+                .put(automation_settings::update)
+                .layer(Extension(automation_settings::Task::Assessment)),
+        )
+        .route(
+            "/api/v1/channels/{id}/classification-settings",
+            get(automation_settings::fetch)
+                .put(automation_settings::update)
+                .layer(Extension(automation_settings::Task::Classification)),
         )
         .route(
             "/api/v1/channels/{id}/events/{event_id}/materials/{material_id}",

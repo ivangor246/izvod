@@ -83,34 +83,55 @@ pub async fn classify(
         MaterialEvent::Assigned(id) => return Ok(Assignment::Assigned(id)),
         MaterialEvent::Unassigned => {}
     }
+    let comparison = compare(store, grouper, channel_id, material_id).await?;
+    let Some(decision) = comparison.decision() else {
+        return Ok(Assignment::Conflict);
+    };
+    store
+        .assign(channel_id, material_id, decision)
+        .await
+        .map_err(GroupingError::Storage)
+}
+
+pub struct Comparison {
+    outcome: Match,
+    pub candidates: Vec<Candidate>,
+}
+
+impl Comparison {
+    /// An ambiguous comparison requires owner review.
+    pub fn decision(&self) -> Option<Decision<'_>> {
+        let event_id = match self.outcome {
+            Match::New => None,
+            Match::Existing(id) => Some(id),
+            Match::Ambiguous => return None,
+        };
+        Some(Decision::Matched {
+            event_id,
+            candidates: &self.candidates,
+        })
+    }
+}
+
+pub async fn compare(
+    store: &(impl AssignmentStore + EventMaterialReader + ModelSettingsStore),
+    grouper: &impl EventGrouper,
+    channel_id: i32,
+    material_id: i64,
+) -> Result<Comparison, GroupingError> {
     let candidates = store.candidates(channel_id).await.map_err(GroupingError::Storage)?;
-    let event_id = if candidates.is_empty() {
-        None
+    let outcome = if candidates.is_empty() {
+        Match::New
+    } else if let Some(candidate) = candidates.iter().find(|c| c.material_id == material_id) {
+        // The material was assigned after the caller checked its membership.
+        Match::Existing(candidate.event_id)
     } else {
-        // A concurrent assignment can make this material a representative between the two reads.
-        if let Some(candidate) = candidates.iter().find(|candidate| candidate.material_id == material_id) {
-            return Ok(Assignment::Assigned(candidate.event_id));
-        }
         let mut ids: Vec<_> = candidates.iter().map(|candidate| candidate.material_id).collect();
         ids.push(material_id);
         let grouping = super::preview(store, grouper, channel_id, ids).await?;
-        match matching_event(&grouping, material_id, &candidates) {
-            Match::New => None,
-            Match::Existing(id) => Some(id),
-            Match::Ambiguous => return Ok(Assignment::Conflict),
-        }
+        matching_event(&grouping, material_id, &candidates)
     };
-    store
-        .assign(
-            channel_id,
-            material_id,
-            Decision::Matched {
-                event_id,
-                candidates: &candidates,
-            },
-        )
-        .await
-        .map_err(GroupingError::Storage)
+    Ok(Comparison { candidates, outcome })
 }
 
 #[cfg(test)]

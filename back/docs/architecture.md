@@ -51,6 +51,11 @@ An incoming article can join an existing event by owner choice or model comparis
 The server groups the incoming article and one representative per candidate in one model call. Only its own group
 determines the assignment. Membership writes serialize per channel and recheck the candidates after inference.
 
+Channels can opt into automatic classification independently of assessment. The worker selects unassigned
+materials assessed against the current topic with at least medium relevance, timeliness, and interest.
+A match against multiple current events pauses that material for owner review. Classification checks its lease,
+the channel settings, and event membership before saving. A new assessment invalidates an in-flight classification.
+
 Within a channel, RSS collection identifies a material by its exact normalized article URL, including query and
 fragment. It keeps the first collected version and records each contributing feed URL. Removing a subscription
 preserves these records. Collecting the same URL in another channel creates a separate material.

@@ -8,6 +8,8 @@ pub struct MaterialSummary {
     pub id: i64,
     pub article_url: String,
     pub title: Option<String>,
+    pub event_id: Option<i64>,
+    pub classification_review_required: bool,
 }
 
 pub struct MaterialDetails {

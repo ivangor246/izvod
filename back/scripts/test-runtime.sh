@@ -210,17 +210,19 @@ assert request("GET", schedule_url, 200) == manual
 assert request("GET", f"{channels_url}/{second['id']}/web-search/schedule", 200) == manual
 assert request("PUT", search_schedule, 200, manual) == manual
 
-assessment_settings = f"{channel_url}/assessment-settings"
 disabled = {"enabled": False}
 enabled = {"enabled": True}
-request("GET", assessment_settings, 401, authenticated=False)
-request("PUT", assessment_settings, 401, enabled, authenticated=False)
-request("PUT", f"{missing_url}/assessment-settings", 404, enabled)
-assert request("GET", assessment_settings, 200) == disabled
-assert request("PUT", assessment_settings, 200, enabled) == enabled
-assert request("GET", assessment_settings, 200) == enabled
-assert request("GET", f"{channels_url}/{second['id']}/assessment-settings", 200) == disabled
-assert request("PUT", assessment_settings, 200, disabled) == disabled
+for name in ["assessment-settings", "classification-settings"]:
+    settings = f"{channel_url}/{name}"
+    request("GET", settings, 401, authenticated=False)
+    request("PUT", settings, 401, enabled, authenticated=False)
+    request("PUT", f"{missing_url}/{name}", 404, enabled)
+    assert request("GET", settings, 200) == disabled
+    assert request("PUT", settings, 200, enabled) == enabled
+    request("PUT", settings, 422, {})
+    assert request("GET", settings, 200) == enabled
+    assert request("GET", f"{channels_url}/{second['id']}/{name}", 200) == disabled
+    assert request("PUT", settings, 200, disabled) == disabled
 
 preview_url = f"{channel_url}/events/preview"
 selection = {"material_ids": [1, 2]}
@@ -362,6 +364,15 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.channels DROP COLUMN auto_classify;
+        ALTER TABLE izvod.materials DROP COLUMN classification_available_at, DROP COLUMN classification_review_required;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '6ada941a199fde80b28bd7ab3df03d43588b412e10da99dde73776afb21248049c3cfad59f25070f31a2b180a7d597f6',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT bool_and(NOT auto_classify) FROM izvod.channels'
+    database_true "SELECT to_regclass('izvod.pending_material_classifications') IS NOT NULL"
+
     database_query "ALTER TABLE izvod.materials DROP COLUMN event_id;
         DROP TABLE izvod.events;
         INSERT INTO izvod.materials (channel_id, article_url, url_digest)
@@ -609,6 +620,7 @@ db_address=$(compose port db 5432)
     cargo test --locked -p izvod-server scheduled_workers_collect_a_due_subscription_once -- --ignored
     cargo test --locked -p izvod-server scheduled_search_uses_the_channel_topic_once -- --ignored
     cargo test --locked -p izvod-server assesses_pending_materials -- --ignored
+    cargo test --locked -p izvod-server classifies_eligible_materials -- --ignored
 )
 expect_clean_stop_during_migration
 

@@ -1,4 +1,5 @@
 mod assessment;
+mod classification;
 mod rss;
 mod search;
 
@@ -21,7 +22,10 @@ pub async fn run(database: Postgres, documents: DocumentClient, search: Option<B
     let assessments = poll("assessment", || {
         assessment::assess_next(&database, &models, models.has_credential_store())
     });
-    tokio::join!(feeds, articles, assessments);
+    let classifications = poll("classification", || {
+        classification::classify_next(&database, &models, models.has_credential_store())
+    });
+    tokio::join!(feeds, articles, assessments, classifications);
 }
 
 async fn poll<F: Future<Output = Result<bool>>>(source: &'static str, next: impl Fn() -> F) {

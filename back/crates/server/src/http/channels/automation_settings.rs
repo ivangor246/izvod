@@ -1,6 +1,6 @@
-use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
+use axum::{Extension, Json};
 use izvod_adapters::postgres::Postgres;
 use serde::{Deserialize, Serialize};
 
@@ -12,25 +12,39 @@ pub(super) enum Settings {
     Object { enabled: bool },
 }
 
-pub(super) async fn fetch(State(database): State<Postgres>, Path(id): Path<i32>) -> Result<Json<Settings>, StatusCode> {
-    let enabled = database
-        .auto_assess(id)
-        .await
-        .map_err(internal_error)?
-        .ok_or(StatusCode::NOT_FOUND)?;
-    Ok(Json(Settings::Object { enabled }))
+#[derive(Clone, Copy)]
+pub(super) enum Task {
+    Assessment,
+    Classification,
+}
+
+pub(super) async fn fetch(
+    State(database): State<Postgres>,
+    Path(id): Path<i32>,
+    Extension(task): Extension<Task>,
+) -> Result<Json<Settings>, StatusCode> {
+    let enabled = match task {
+        Task::Assessment => database.auto_assess(id).await,
+        Task::Classification => database.auto_classify(id).await,
+    };
+    response(enabled)
 }
 
 pub(super) async fn update(
     State(database): State<Postgres>,
     Path(id): Path<i32>,
+    Extension(task): Extension<Task>,
     Json(Settings::Object { enabled }): Json<Settings>,
 ) -> Result<Json<Settings>, StatusCode> {
-    let enabled = database
-        .set_auto_assess(id, enabled)
-        .await
-        .map_err(internal_error)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+    let saved = match task {
+        Task::Assessment => database.set_auto_assess(id, enabled).await,
+        Task::Classification => database.set_auto_classify(id, enabled).await,
+    };
+    response(saved)
+}
+
+fn response(result: anyhow::Result<Option<bool>>) -> Result<Json<Settings>, StatusCode> {
+    let enabled = result.map_err(internal_error)?.ok_or(StatusCode::NOT_FOUND)?;
     Ok(Json(Settings::Object { enabled }))
 }
 
