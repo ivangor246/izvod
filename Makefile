@@ -6,10 +6,15 @@ CARGO ?= cargo
 COMPOSE_MAINTENANCE := POSTGRES_PASSWORD=unused docker compose
 
 .PHONY: help build format format-check lint typecheck test check up down logs migrate \
-	set-owner-password restrict-db-role test-integration
+	set-owner-password restrict-db-role test-integration install-front dev-front build-front test-front setup-browser
 
 help:
 	@printf '%s\n' \
+		'make install-front Install locked dashboard dependencies' \
+		'make dev-front     Run the dashboard development server' \
+		'make build-front   Type-check and bundle the dashboard' \
+		'make setup-browser Install Chromium for dashboard tests' \
+		'make test-front    Run the dashboard browser tests' \
 		'make build         Build the Rust workspace' \
 		'make format        Format Rust code' \
 		'make format-check  Check Rust formatting' \
@@ -65,3 +70,18 @@ restrict-db-role:
 
 test-integration:
 	sh back/scripts/test-runtime.sh
+
+install-front:
+	cd front && npm ci
+
+dev-front:
+	cd front && npm run dev
+
+build-front:
+	cd front && npm run build
+
+setup-browser:
+	cd front && npx --no-install playwright install chromium --only-shell
+
+test-front:
+	cd front && npm test

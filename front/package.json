@@ -1,0 +1,29 @@
+{
+  "name": "izvod-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "postbuild": "cp node_modules/@fontsource/pt-serif/LICENSE dist/assets/PT-Serif-LICENSE.txt",
+    "test": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@fontsource/pt-serif": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}

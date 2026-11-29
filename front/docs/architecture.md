@@ -1,4 +1,22 @@
-# Frontend architecture
+# Dashboard architecture
 
-The dashboard will use React, TypeScript, Vite, and Tailwind CSS. Keep visible text in English and Russian locales.
-Provide a language switch and three theme choices: light, dark, and system.
+React and TypeScript render the owner workspace. Vite bundles the client and Tailwind CSS processes the stylesheet.
+The Rust server serves the entry page at `/` and static files under `/assets/`. Compose builds the dashboard from the
+`front/` context and copies the bundle into the app image. Requests to `/api/v1` use the same origin and session cookie.
+
+Opening the workspace requests the channel list. A `401` opens the sign-in form. Signing in reloads the list and
+signing out revokes the session on the server. Display preferences are saved in local storage. The initial language
+follows the browser (Russian or English). The initial theme follows the system. Both can be changed in the header.
+
+## Development
+
+Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.
+With the API running via `make up`, use `make dev-front` for live updates. Open the localhost URL printed by Vite.
+The development server proxies API requests to the Compose host port configured by `IZVOD_PORT`.
+
+Use `make build-front` to type-check and bundle the client. Run `make setup-browser` once, then `make test-front`
+to exercise the production bundle in Chromium against controlled API responses.
+
+The sign-in photograph shows the New York Herald pressroom in 1902, from the George Grantham Bain Collection.
+The Library of Congress lists no known restrictions on publication.
+[Catalog record](https://www.loc.gov/item/2004670982/)

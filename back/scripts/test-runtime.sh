@@ -750,6 +750,23 @@ case "$host_address" in
 esac
 expect_status health 200
 expect_status ready 200
+expect_status api/v1/missing 404
+expect_status assets/missing.js 404
+python3 -I - "$host_address" <<'PYTHON'
+import re
+import sys
+from urllib.request import urlopen
+
+base = f"http://{sys.argv[1]}"
+with urlopen(base, timeout=5) as page:
+    assert page.headers.get_content_type() == "text/html"
+    index = page.read().decode()
+for extension in ["js", "css"]:
+    asset = re.search(rf'"/assets/([^"/]+\.{extension})"', index)
+    assert asset, f"Missing {extension} entry in the dashboard"
+    with urlopen(f"{base}/assets/{asset[1]}", timeout=5) as response:
+        assert response.headers.get_content_type() != "text/html" and response.read(1)
+PYTHON
 
 database_true "SELECT to_regnamespace('izvod') IS NOT NULL
     AND EXISTS (SELECT FROM public._izvod_migrations WHERE version = 1 AND success)"

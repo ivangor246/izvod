@@ -15,12 +15,13 @@ The default mode requires owner approval.
 Enable automatic publishing to include drafts that meet the channel's evidence policy.
 See [Scheduled Telegram publication](back/docs/development.md#scheduled-telegram-publication).
 
-An English and Russian web dashboard with light and dark themes is planned for the first release.
+The web dashboard lets the owner sign in and view channel names and topics in English or Russian.
 
 ## Run locally
 
 With Docker Compose and Make installed, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`.
-Run `make up`, then open `http://localhost:3000/ready` to check the database connection.
+Run `make up`. On a fresh installation, set the owner password with `make set-owner-password`.
+Open `http://localhost:3000/` to sign in. Check database readiness at `/ready`.
 Use `make logs` to see recent logs and `make down` to stop the stack while keeping its data.
 
 Follow [Review your first draft](back/docs/first-draft.md) to sign in, import an article, check its evidence,
@@ -30,6 +31,7 @@ and approve a post with source links using a local Ollama model.
 
 Install Rust through `rustup` and use `make help` to list the available commands. See
 [Backend development](back/docs/development.md) for build, test, and server configuration details.
+See [Dashboard development](front/docs/architecture.md) for the frontend commands.
 
 ## License
 

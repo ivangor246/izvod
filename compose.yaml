@@ -5,7 +5,10 @@ x-postgres-environment: &postgres-environment
 
 services:
   app:
-    build: ./back
+    build:
+      context: ./back
+      additional_contexts:
+        dashboard_source: ./front
     environment:
       PG_HOST: db
       PG_DB: *postgres-db

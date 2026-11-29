@@ -17,6 +17,7 @@ use izvod_adapters::documents::DocumentClient;
 use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::{CredentialStore, Postgres};
 use izvod_adapters::telegram::Telegram;
+use tower_http::services::{ServeDir, ServeFile};
 
 pub fn router(
     database: Postgres,
@@ -27,6 +28,8 @@ pub fn router(
     telegram: Telegram,
 ) -> Router {
     Router::new()
+        .route_service("/", ServeFile::new("dashboard/index.html"))
+        .nest_service("/assets", ServeDir::new("dashboard/assets"))
         .route("/health", get(|| async { "ok\n" }))
         .route("/ready", get(ready))
         .with_state(database.clone())
