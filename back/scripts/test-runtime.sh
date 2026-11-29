@@ -307,6 +307,11 @@ for invalid in [{}, {"groups": []}, {"groups": [[1], []]}, {"groups": [[1], [1]]
     request("POST", events_url, 422, invalid)
 
 materials_url = f"{channel_url}/materials"
+link = {"article_url": "https://example.org/story"}
+request("POST", materials_url, 401, link, authenticated=False)
+request("POST", f"{missing_url}/materials", 404, link)
+request("POST", materials_url, 422, {"article_url": "file:///story"})
+request("POST", materials_url, 502, {"article_url": "http://127.0.0.1/article"})
 request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
 assert request("GET", materials_url, 200) == []

@@ -151,7 +151,12 @@ pub(super) fn router(
             "/api/v1/channels/{id}/events/preview",
             post(events::preview).layer(Extension(models.clone())),
         )
-        .route("/api/v1/channels/{id}/materials", get(materials::list))
+        .route(
+            "/api/v1/channels/{id}/materials",
+            get(materials::list)
+                .post(materials::import)
+                .layer(Extension(documents.clone())),
+        )
         .route("/api/v1/channels/{id}/materials/{material_id}", get(materials::fetch))
         .route(
             "/api/v1/channels/{id}/materials/{material_id}/assessment",

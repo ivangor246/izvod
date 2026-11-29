@@ -33,16 +33,13 @@ pub(super) async fn classify_next(
 
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU8;
-
     use izvod_application::assessment::{AssessmentStore, MaterialAssessment, Rating, SavedAssessment};
     use izvod_application::channels::ChannelStore;
     use izvod_application::events::assignment::{AssignmentStore, Decision};
     use izvod_application::events::{EventGrouping, EventMaterial};
     use izvod_application::materials::MaterialReader;
+    use izvod_application::materials::collection::{ArticleStore, SavedArticle};
     use izvod_application::model_settings::{ModelError, ModelSelection, ModelSettingsStore};
-    use izvod_application::search::SearchResult;
-    use izvod_application::search::collection::ArticleStore;
     use izvod_domain::channels::ChannelSettings;
     use izvod_domain::web_url::WebUrl;
     use jiff::Timestamp;
@@ -83,17 +80,10 @@ mod tests {
     }
 
     async fn insert(db: &Postgres, channel: i32, name: &str, score: &SavedAssessment) -> Result<i64> {
-        let article = SearchResult {
-            article_url: WebUrl::parse(&format!("https://example.org/{name}")).unwrap(),
-            title: name.into(),
-            description: None,
+        let url = WebUrl::parse(&format!("https://example.org/{name}")).unwrap();
+        let SavedArticle::Created(id) = db.insert_article(channel, &url, Some(name), name.into()).await? else {
+            anyhow::bail!("Expected a new material");
         };
-        db.insert_article(channel, &article, name.into()).await?;
-        let latest = db
-            .list_materials(channel, None, NonZeroU8::new(1).unwrap())
-            .await?
-            .unwrap();
-        let id = latest[0].id;
         assert!(db.save_assessment(channel, id, score).await?);
         Ok(id)
     }

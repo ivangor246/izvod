@@ -1,24 +1,9 @@
 use std::collections::HashSet;
-use std::future::Future;
 
 use anyhow::Result;
-use izvod_domain::web_url::WebUrl;
 
 use super::{SearchError, SearchResult, WebSearch};
-
-pub trait ArticleReader {
-    fn read_article(&self, url: &WebUrl) -> impl Future<Output = Result<String>> + Send;
-}
-
-pub trait ArticleStore {
-    fn has_article(&self, channel_id: i32, url: &WebUrl) -> impl Future<Output = Result<bool>> + Send;
-    fn insert_article(
-        &self,
-        channel_id: i32,
-        hit: &SearchResult,
-        body: String,
-    ) -> impl Future<Output = Result<bool>> + Send;
-}
+use crate::materials::collection::{ArticleError, ArticleReader, ArticleStore, SavedArticle, collect_article};
 
 #[derive(Default)]
 pub struct CollectionReport {
@@ -35,7 +20,9 @@ pub async fn search_and_collect(
     topic: &str,
 ) -> Result<CollectionReport, SearchError> {
     let results = search.search(topic).await?;
-    collect(store, reader, channel_id, &results).await.map_err(SearchError::Storage)
+    collect(store, reader, channel_id, &results)
+        .await
+        .map_err(SearchError::Storage)
 }
 
 pub async fn collect(
@@ -48,18 +35,15 @@ pub async fn collect(
     let mut seen = HashSet::new();
     for hit in results {
         let url = &hit.article_url;
-        if !seen.insert(url.as_str()) || store.has_article(channel_id, url).await? {
+        if !seen.insert(url.as_str()) {
             report.skipped += 1;
             continue;
         }
-        let Ok(body) = reader.read_article(url).await else {
-            report.failed_urls.push(url.as_str().to_owned());
-            continue;
-        };
-        if store.insert_article(channel_id, hit, body).await? {
-            report.inserted += 1;
-        } else {
-            report.skipped += 1;
+        match collect_article(store, reader, channel_id, url, Some(&hit.title)).await {
+            Ok(SavedArticle::Created(_)) => report.inserted += 1,
+            Ok(SavedArticle::Existing(_)) => report.skipped += 1,
+            Err(ArticleError::Download) => report.failed_urls.push(url.as_str().to_owned()),
+            Err(ArticleError::Storage(error)) => return Err(error),
         }
     }
     Ok(report)

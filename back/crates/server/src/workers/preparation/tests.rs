@@ -1,5 +1,3 @@
-use std::num::NonZeroU8;
-
 use izvod_application::channels::ChannelStore;
 use izvod_application::events::assignment::{AssignmentStore, Decision};
 use izvod_application::events::drafts::{DraftStore, ReviewStatus};
@@ -7,10 +5,8 @@ use izvod_application::events::evidence::{
     Article, EventEvidence, EvidenceAnalysis, EvidenceStore, Finding, SourceRole, check_event,
 };
 use izvod_application::events::{EventStore, ReviewedGroups, SaveEvents};
-use izvod_application::materials::MaterialReader;
+use izvod_application::materials::collection::{ArticleStore, SavedArticle};
 use izvod_application::model_settings::{ModelError, ModelSelection, ModelSettingsStore};
-use izvod_application::search::SearchResult;
-use izvod_application::search::collection::ArticleStore;
 use izvod_domain::channels::ChannelSettings;
 use izvod_domain::publication_settings::PostFormat;
 use izvod_domain::web_url::WebUrl;
@@ -57,17 +53,11 @@ impl DraftWriter for Fixture {
 }
 
 async fn material(db: &Postgres, channel: i32, title: &str) -> Result<i64> {
-    let article = SearchResult {
-        article_url: WebUrl::parse(&format!("https://example.org/{title}")).unwrap(),
-        title: title.into(),
-        description: None,
+    let url = WebUrl::parse(&format!("https://example.org/{title}")).unwrap();
+    let SavedArticle::Created(id) = db.insert_article(channel, &url, Some(title), title.into()).await? else {
+        anyhow::bail!("Expected a new material");
     };
-    db.insert_article(channel, &article, title.into()).await?;
-    Ok(db
-        .list_materials(channel, None, NonZeroU8::new(1).unwrap())
-        .await?
-        .unwrap()[0]
-        .id)
+    Ok(id)
 }
 
 #[tokio::test]

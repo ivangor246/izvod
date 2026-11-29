@@ -26,9 +26,9 @@ Keep a single-file module in `name.rs`. When it gains a child module in a separa
 
 ## Editorial workflow
 
-Collect and normalize RSS entries and web results, remove exact duplicates, and assess relevance, timeliness, and
-reader interest. Group reports of the same event. Deduplicate events within each channel so a shared story can still
-appear in another channel.
+Collect RSS entries, web search results, and owner-submitted article links. Deduplicate by URL within each channel
+and assess relevance, timeliness, and reader interest. Group reports of the same event within their channel so a shared
+story can still appear in another channel.
 
 The RSS adapter parses RSS and Atom documents using the final feed URL to resolve relative links. It keeps entries
 with an HTTP(S) article link and a title or body. Inline text or HTML takes precedence over the summary. The adapter

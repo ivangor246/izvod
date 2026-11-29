@@ -1,10 +1,9 @@
 use std::num::NonZeroU8;
 
 use anyhow::{Context, Result};
+use izvod_application::materials::collection::{ArticleStore, SavedArticle};
 use izvod_application::materials::{MaterialDetails, MaterialReader, MaterialSummary};
 use izvod_application::rss::collection::MaterialStore;
-use izvod_application::search::SearchResult;
-use izvod_application::search::collection::ArticleStore;
 use izvod_domain::rss::FeedEntry;
 use izvod_domain::web_url::WebUrl;
 use jiff::Timestamp;
@@ -75,32 +74,45 @@ impl MaterialReader for Postgres {
 }
 
 impl ArticleStore for Postgres {
-    async fn has_article(&self, channel_id: i32, url: &WebUrl) -> Result<bool> {
+    async fn article_id(&self, channel_id: i32, url: &WebUrl) -> Result<Option<i64>> {
         sqlx::query_scalar(
-            "SELECT EXISTS (SELECT FROM izvod.materials
-             WHERE channel_id = $1 AND url_digest = sha256(convert_to($2, 'UTF8')))",
+            "SELECT id FROM izvod.materials
+             WHERE channel_id = $1 AND url_digest = sha256(convert_to($2, 'UTF8'))",
         )
         .bind(channel_id)
         .bind(url.as_str())
-        .fetch_one(&self.pool)
+        .fetch_optional(&self.pool)
         .await
         .context("Could not check for a collected article")
     }
 
-    async fn insert_article(&self, channel_id: i32, hit: &SearchResult, body: String) -> Result<bool> {
-        let result = sqlx::query(
+    async fn insert_article(
+        &self,
+        channel_id: i32,
+        url: &WebUrl,
+        title: Option<&str>,
+        body: String,
+    ) -> Result<SavedArticle> {
+        let inserted = sqlx::query_scalar(
             "INSERT INTO izvod.materials (channel_id, article_url, url_digest, title, body)
              VALUES ($1, $2, sha256(convert_to($2, 'UTF8')), $3, $4)
-             ON CONFLICT (channel_id, url_digest) DO NOTHING",
+             ON CONFLICT (channel_id, url_digest) DO NOTHING RETURNING id",
         )
         .bind(channel_id)
-        .bind(hit.article_url.as_str())
-        .bind(hit.title.replace('\0', "�"))
+        .bind(url.as_str())
+        .bind(title.map(|text| text.replace('\0', "�")))
         .bind(body.replace('\0', "�"))
-        .execute(&self.pool)
+        .fetch_optional(&self.pool)
         .await
         .context("Could not save collected web article")?;
-        Ok(result.rows_affected() == 1)
+        if let Some(id) = inserted {
+            return Ok(SavedArticle::Created(id));
+        }
+        let id = self
+            .article_id(channel_id, url)
+            .await?
+            .context("Conflicting article is missing")?;
+        Ok(SavedArticle::Existing(id))
     }
 }
 
@@ -178,8 +190,10 @@ mod tests {
     use izvod_application::assessment::AssessmentStore;
     use izvod_application::channels::ChannelStore;
     use izvod_application::events::EventMaterialReader;
+    use izvod_application::materials::collection::{ArticleReader, collect_article};
     use izvod_application::rss::{AddSourceResult, RssSourceStore};
-    use izvod_application::search::collection::{ArticleReader, collect};
+    use izvod_application::search::SearchResult;
+    use izvod_application::search::collection::collect;
     use izvod_domain::channels::ChannelSettings;
     use izvod_domain::rss::FeedUrl;
 
@@ -296,7 +310,30 @@ mod tests {
         assert_eq!(saved.summary.article_url, article);
         assert_eq!(saved.body.as_deref(), Some("Downloaded page"));
         assert!(saved.feed_urls.is_empty());
-        assert!(!db.has_article(other, &hits[2].article_url).await?);
+        assert!(db.article_id(other, &hits[2].article_url).await?.is_none());
+
+        let direct_url = &hits[2].article_url;
+        let existing = collect_article(&db, &FixtureArticles, channel, direct_url, None)
+            .await
+            .unwrap();
+        assert_eq!(existing, SavedArticle::Existing(saved.summary.id));
+        let (first, repeated) = tokio::join!(
+            collect_article(&db, &FixtureArticles, other, direct_url, None),
+            collect_article(&db, &FixtureArticles, other, direct_url, None)
+        );
+        let id = match (first.unwrap(), repeated.unwrap()) {
+            (SavedArticle::Created(a), SavedArticle::Existing(b))
+            | (SavedArticle::Existing(a), SavedArticle::Created(b))
+                if a == b =>
+            {
+                a
+            }
+            results => anyhow::bail!("Expected both imports to return the same material: {results:?}"),
+        };
+        let direct = db.find_material(other, id).await?.unwrap();
+        assert_eq!(direct.body.as_deref(), Some("Downloaded page"));
+        assert!(direct.summary.title.is_none());
+        assert!(direct.feed_urls.is_empty());
 
         let xml = br#"<rss version="2.0"><channel><item><link>https://news.example/article</link>
             <title>Later RSS title</title></item></channel></rss>"#;

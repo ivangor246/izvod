@@ -164,6 +164,13 @@ results eligible for collection. Each insert commits separately, so a retry skip
 
 ### Collected materials
 
+An owner can import a public article directly with `POST /api/v1/channels/{id}/materials`.
+Send `{"article_url":"https://example.org/story"}`. A new import returns `201` with the material ID, e.g. `{"id":42}`.
+If the channel already has that URL from any source, the server returns `200` with the same ID and keeps the original
+content. The import uses the same download limits and media types as web search and requires no search credential.
+A new material stores the submitted article URL and downloaded body. Its title and publication date are null.
+An invalid link returns `422`, a missing channel returns `404`, and a blocked or unreadable document returns `502`.
+
 `GET /api/v1/channels/{id}/materials` lists saved materials in descending ID order. Each item contains `id`,
 `article_url`, `title`, nullable `event_id`, and `classification_review_required`.
 The default page size is 50. Set `limit` to 1–100 and pass the last ID from the

@@ -36,9 +36,8 @@ mod tests {
         AssessmentInput, AssessmentStore, MaterialAssessment, Rating, assess_and_save,
     };
     use izvod_application::channels::ChannelStore;
+    use izvod_application::materials::collection::ArticleStore;
     use izvod_application::model_settings::{ModelError, ModelSelection, ModelSettingsStore};
-    use izvod_application::search::SearchResult;
-    use izvod_application::search::collection::ArticleStore;
     use izvod_domain::channels::ChannelSettings;
     use izvod_domain::web_url::WebUrl;
     use jiff::Timestamp;
@@ -67,12 +66,8 @@ mod tests {
     }
 
     async fn insert(db: &Postgres, channel: i32, name: &str) -> Result<()> {
-        let result = SearchResult {
-            article_url: WebUrl::parse(&format!("https://example.org/{name}")).unwrap(),
-            title: name.into(),
-            description: None,
-        };
-        db.insert_article(channel, &result, "Article".into()).await?;
+        let url = WebUrl::parse(&format!("https://example.org/{name}")).unwrap();
+        db.insert_article(channel, &url, Some(name), "Article".into()).await?;
         Ok(())
     }
 

@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use anyhow::Result;
 use izvod_adapters::postgres::Postgres;
-use izvod_application::search::collection::{ArticleReader, search_and_collect};
+use izvod_application::materials::collection::ArticleReader;
+use izvod_application::search::collection::search_and_collect;
 use izvod_application::search::{SearchError, WebSearch};
 use tokio::time::timeout;
 
