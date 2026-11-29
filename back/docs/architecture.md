@@ -45,6 +45,11 @@ PostgreSQL leases the subscription for one minute. The worker releases the datab
 and limits the collection attempt to 45 seconds. An interrupted lease expires so another worker can retry.
 Workers poll every five seconds when idle and take the next due feed immediately after finishing one.
 
+Web search has a separate per-channel interval because searches use the deployment's Brave account.
+Each server runs one search at a time alongside the RSS worker. A search and its sequential article downloads
+have a six-minute timeout and a seven-minute database lease. After an interruption another worker can reclaim
+the channel and skip articles already saved.
+
 Each channel sets its topic, sources, post language, style, length, and evidence policy. By default, the policy accepts
 a primary source or corroboration from two independent sources. The owner can require two independent sources or use
 a minimum score from the model. A configured authoritative source can satisfy the policy on its own. Material

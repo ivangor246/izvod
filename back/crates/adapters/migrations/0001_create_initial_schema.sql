@@ -30,6 +30,10 @@ ALTER TABLE izvod.channels
         CHECK (post_max_characters BETWEEN 1 AND 4096),
     ADD COLUMN IF NOT EXISTS collection_interval_minutes bigint
         CHECK (collection_interval_minutes BETWEEN 1 AND 4294967295),
+    ADD COLUMN IF NOT EXISTS search_interval_minutes bigint
+        CHECK (search_interval_minutes BETWEEN 1 AND 4294967295),
+    ADD COLUMN IF NOT EXISTS search_last_attempt_at timestamptz,
+    ADD COLUMN IF NOT EXISTS search_lease_until timestamptz,
     ADD COLUMN IF NOT EXISTS auto_publish boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS evidence_mode text NOT NULL DEFAULT 'primary_or_corroborated'
         CHECK (evidence_mode IN ('primary_or_corroborated', 'two_independent_sources', 'minimum_score')),

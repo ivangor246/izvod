@@ -1,10 +1,10 @@
 use std::num::NonZeroU32;
 
-use axum::Json;
+use axum::{Extension, Json};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use izvod_adapters::postgres::Postgres;
-use izvod_application::channels::ChannelStore;
+use izvod_application::channels::{ChannelStore, CollectionSource};
 use izvod_domain::channels::CollectionSchedule;
 use serde::{Deserialize, Serialize};
 
@@ -30,19 +30,21 @@ impl From<CollectionSchedule> for ScheduleBody {
 
 pub(super) async fn fetch(
     State(database): State<Postgres>,
+    Extension(source): Extension<CollectionSource>,
     Path(id): Path<i32>,
 ) -> Result<Json<ScheduleBody>, StatusCode> {
-    let schedule = database.collection_schedule(id).await.map_err(internal_error)?;
+    let schedule = database.collection_schedule(id, source).await.map_err(internal_error)?;
     Ok(Json(schedule.ok_or(StatusCode::NOT_FOUND)?.into()))
 }
 
 pub(super) async fn update(
     State(database): State<Postgres>,
+    Extension(source): Extension<CollectionSource>,
     Path(id): Path<i32>,
     Json(ScheduleBody::Object { interval_minutes }): Json<ScheduleBody>,
 ) -> Result<Json<ScheduleBody>, StatusCode> {
     let schedule = database
-        .update_collection_schedule(id, CollectionSchedule { interval_minutes })
+        .update_collection_schedule(id, source, CollectionSchedule { interval_minutes })
         .await
         .map_err(internal_error)?;
     Ok(Json(schedule.ok_or(StatusCode::NOT_FOUND)?.into()))

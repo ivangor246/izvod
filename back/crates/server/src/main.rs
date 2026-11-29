@@ -1,6 +1,6 @@
+mod collection_worker;
 mod http;
 mod owner;
-mod rss_worker;
 mod shutdown;
 
 use std::env;
@@ -67,13 +67,14 @@ async fn run() -> Result<()> {
             let documents = DocumentClient::new()?;
             let credentials = CredentialStore::from_env(database.clone())?.map(Arc::new);
             let search = BraveSearch::new(credentials.clone())?;
+            let scheduled_search = credentials.as_ref().map(|_| search.clone());
             let app = http::router(database.clone(), documents.clone(), credentials, search);
             axum::serve(listener, app)
                 .with_graceful_shutdown(async move {
                     tokio::select! {
                         biased;
                         () = shutdown => {},
-                        () = rss_worker::run(database, documents) => {},
+                        () = collection_worker::run(database, documents, scheduled_search) => {},
                     }
                 })
                 .await

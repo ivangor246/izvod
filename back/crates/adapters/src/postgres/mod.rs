@@ -4,9 +4,11 @@ mod materials;
 mod owner_sessions;
 mod rss;
 mod scheduled_rss;
+mod scheduled_search;
 
 pub use credentials::CredentialStore;
 pub use scheduled_rss::FeedLease;
+pub use scheduled_search::SearchLease;
 
 use std::env;
 
@@ -38,6 +40,9 @@ const INITIAL_SCHEMA_BEFORE_FEED_LEASES: &str =
     "c74a069dda15631bc29725c2ceb9c8426d109962cc2740bff39edd89d73ba2f62b00feab56a9e541dcf78a2cd335f6b9";
 const INITIAL_SCHEMA_BEFORE_INTEGRATION_CREDENTIALS: &str =
     "788d58f57fc35f8251ae08320ad8d167662fd53ec6ad8c51e9cd71bd50e760eb4ce19561280f283ea5c1b7a8f0624793";
+
+const INITIAL_SCHEMA_BEFORE_SEARCH_SCHEDULE: &str =
+    "18513e51179f20b3f8b954cff3400476c05be80218f3a926f76794e3d5f2cb58c8b455f2c9d78d486ac8bf4882c86d71";
 
 #[derive(Clone)]
 pub struct Postgres {
@@ -78,8 +83,9 @@ impl Postgres {
                 (version = 1 AND checksum IN (
                     decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'),
                     decode($4, 'hex'), decode($5, 'hex'), decode($6, 'hex'),
-                    decode($7, 'hex'), decode($8, 'hex'), decode($9, 'hex'), decode($10, 'hex')))
-                OR (version = 2 AND checksum = decode($11, 'hex'))
+                    decode($7, 'hex'), decode($8, 'hex'), decode($9, 'hex'),
+                    decode($10, 'hex'), decode($11, 'hex')))
+                OR (version = 2 AND checksum = decode($12, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -92,6 +98,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_COLLECTION_SCHEDULE)
         .bind(INITIAL_SCHEMA_BEFORE_FEED_LEASES)
         .bind(INITIAL_SCHEMA_BEFORE_INTEGRATION_CREDENTIALS)
+        .bind(INITIAL_SCHEMA_BEFORE_SEARCH_SCHEDULE)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

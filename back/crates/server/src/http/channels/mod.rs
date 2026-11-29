@@ -13,7 +13,7 @@ use axum::{Extension, Json, Router};
 use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
 use izvod_adapters::postgres::Postgres;
-use izvod_application::channels::ChannelStore;
+use izvod_application::channels::{ChannelStore, CollectionSource};
 use izvod_application::owner_sessions::OwnerSessions;
 use izvod_domain::channels::{Channel, ChannelSettings};
 use serde::{Deserialize, Serialize};
@@ -53,6 +53,7 @@ impl From<Channel> for ChannelResponse {
 
 pub(super) fn router(database: Postgres, documents: DocumentClient, search: BraveSearch) -> Router {
     let sessions = OwnerSessions::new(database.clone());
+    let schedule = get(collection_schedule::fetch).put(collection_schedule::update);
     Router::new()
         .route("/api/v1/channels", get(list).post(create))
         .route("/api/v1/channels/{id}", get(fetch).put(update))
@@ -67,7 +68,11 @@ pub(super) fn router(database: Postgres, documents: DocumentClient, search: Brav
         )
         .route(
             "/api/v1/channels/{id}/collection-schedule",
-            get(collection_schedule::fetch).put(collection_schedule::update),
+            schedule.clone().layer(Extension(CollectionSource::Rss)),
+        )
+        .route(
+            "/api/v1/channels/{id}/web-search/schedule",
+            schedule.layer(Extension(CollectionSource::WebSearch)),
         )
         .route("/api/v1/channels/{id}/materials", get(materials::list))
         .route("/api/v1/channels/{id}/materials/{material_id}", get(materials::fetch))

@@ -107,6 +107,14 @@ Collection uses the same access rules and upstream error responses as preview.
 
 ### Web search
 
+`GET` and `PUT /api/v1/channels/{id}/web-search/schedule` read and replace the channel's search interval.
+Both require an owner session. The request and response format matches the RSS collection schedule.
+Send `{"interval_minutes":60}` for hourly searches or `{"interval_minutes":null}` for manual searches (the default).
+The server can start the first scheduled search as soon as it has a master key and a saved Brave credential.
+Each scheduled attempt uses the current channel topic and collects the resulting articles.
+The next interval starts when the attempt finishes, including after a provider error. Manual searches leave this
+interval untouched. Disabling the schedule allows an in-progress attempt to finish.
+
 `POST /api/v1/channels/{id}/web-search` previews the first page of web results for the saved channel topic.
 It requires an owner session and takes no body. Each call uses the deployment's Brave Search account.
 The server joins the first 75 words and fits them into 600 Unicode characters, keeping whole words where possible.

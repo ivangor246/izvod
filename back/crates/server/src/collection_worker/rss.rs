@@ -2,22 +2,10 @@ use std::time::Duration;
 
 use anyhow::Result;
 use izvod_adapters::postgres::Postgres;
-use izvod_adapters::rss::FeedClient;
 use izvod_application::rss::collection::{CollectionError, FeedReader, collect};
-use tokio::time::{sleep, timeout};
+use tokio::time::timeout;
 
-pub async fn run(database: Postgres, feeds: FeedClient) {
-    loop {
-        match collect_next(&database, &feeds).await {
-            Ok(true) => continue,
-            Ok(false) => {}
-            Err(error) => tracing::warn!(%error, "RSS scheduling failed"),
-        }
-        sleep(Duration::from_secs(5)).await;
-    }
-}
-
-async fn collect_next(database: &Postgres, feeds: &impl FeedReader) -> Result<bool> {
+pub(super) async fn collect_next(database: &Postgres, feeds: &impl FeedReader) -> Result<bool> {
     let Some(lease) = database.claim_due_feed().await? else {
         return Ok(false);
     };
@@ -38,7 +26,7 @@ async fn collect_next(database: &Postgres, feeds: &impl FeedReader) -> Result<bo
 mod tests {
     use std::num::{NonZeroU8, NonZeroU32};
 
-    use izvod_application::channels::ChannelStore;
+    use izvod_application::channels::{ChannelStore, CollectionSource};
     use izvod_application::materials::MaterialReader;
     use izvod_application::rss::{AddSourceResult, RssSourceStore};
     use izvod_domain::channels::{ChannelSettings, CollectionSchedule};
@@ -72,7 +60,7 @@ mod tests {
         let schedule = CollectionSchedule {
             interval_minutes: NonZeroU32::new(60),
         };
-        db.update_collection_schedule(id, schedule).await?;
+        db.update_collection_schedule(id, CollectionSource::Rss, schedule).await?;
         let (first, second) = tokio::try_join!(collect_next(&db, &FixtureFeed), collect_next(&db, &FixtureFeed))?;
         assert_ne!(first, second);
         assert!(!collect_next(&db, &FixtureFeed).await?);

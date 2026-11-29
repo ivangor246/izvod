@@ -7,6 +7,7 @@ use izvod_adapters::postgres::Postgres;
 use izvod_application::channels::ChannelStore;
 use izvod_application::search::{SearchError, SearchResult, WebSearch};
 use izvod_application::search::collection;
+use izvod_domain::channels::Channel;
 use serde::Serialize;
 
 use super::internal_error;
@@ -33,7 +34,11 @@ pub(super) async fn preview(
     Extension(search): Extension<BraveSearch>,
     Path(id): Path<i32>,
 ) -> Result<Json<Vec<ResultResponse>>, StatusCode> {
-    let results = channel_results(&database, &search, id).await?;
+    let channel = channel(&database, id).await?;
+    let results = search
+        .search(channel.settings.topic())
+        .await
+        .map_err(|error| search_error(id, error))?;
     Ok(Json(results.into_iter().map(ResultResponse::from).collect()))
 }
 
@@ -50,10 +55,10 @@ pub(super) async fn collect(
     Extension(documents): Extension<DocumentClient>,
     Path(id): Path<i32>,
 ) -> Result<Json<CollectionResponse>, StatusCode> {
-    let results = channel_results(&database, &search, id).await?;
-    let report = collection::collect(&database, &documents, id, &results)
+    let channel = channel(&database, id).await?;
+    let report = collection::search_and_collect(&database, &documents, &search, id, channel.settings.topic())
         .await
-        .map_err(internal_error)?;
+        .map_err(|error| search_error(id, error))?;
     Ok(Json(CollectionResponse {
         inserted: report.inserted,
         skipped: report.skipped,
@@ -61,21 +66,21 @@ pub(super) async fn collect(
     }))
 }
 
-async fn channel_results(database: &Postgres, search: &BraveSearch, id: i32) -> Result<Vec<SearchResult>, StatusCode> {
-    let channel = database
+async fn channel(database: &Postgres, id: i32) -> Result<Channel, StatusCode> {
+    database
         .find_channel(id)
         .await
         .map_err(internal_error)?
-        .ok_or(StatusCode::NOT_FOUND)?;
-    search
-        .search(channel.settings.topic())
-        .await
-        .map_err(|error| match error {
-            SearchError::NotConfigured => StatusCode::SERVICE_UNAVAILABLE,
-            SearchError::Storage(error) => internal_error(error),
-            SearchError::Provider(error) => {
-                tracing::warn!(channel_id = id, %error, "Channel web search failed");
-                StatusCode::BAD_GATEWAY
-            }
-        })
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
+fn search_error(id: i32, error: SearchError) -> StatusCode {
+    match error {
+        SearchError::NotConfigured => StatusCode::SERVICE_UNAVAILABLE,
+        SearchError::Storage(error) => internal_error(error),
+        SearchError::Provider(error) => {
+            tracing::warn!(channel_id = id, %error, "Channel web search failed");
+            StatusCode::BAD_GATEWAY
+        }
+    }
 }

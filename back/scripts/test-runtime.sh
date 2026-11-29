@@ -169,6 +169,19 @@ assert request("GET", f"{channels_url}/{second['id']}/collection-schedule", 200)
 assert request("PUT", schedule_url, 200, manual) == manual
 assert request("GET", schedule_url, 200) == manual
 
+search_schedule = f"{channel_url}/web-search/schedule"
+request("GET", search_schedule, 401, authenticated=False)
+request("PUT", search_schedule, 401, hourly, authenticated=False)
+request("GET", f"{missing_url}/web-search/schedule", 404)
+request("PUT", f"{missing_url}/web-search/schedule", 404, hourly)
+assert request("GET", search_schedule, 200) == manual
+assert request("PUT", search_schedule, 200, hourly) == hourly
+request("PUT", search_schedule, 422, {})
+assert request("GET", search_schedule, 200) == hourly
+assert request("GET", schedule_url, 200) == manual
+assert request("GET", f"{channels_url}/{second['id']}/web-search/schedule", 200) == manual
+assert request("PUT", search_schedule, 200, manual) == manual
+
 materials_url = f"{channel_url}/materials"
 request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
@@ -283,6 +296,14 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.channels DROP COLUMN search_interval_minutes,
+        DROP COLUMN search_last_attempt_at, DROP COLUMN search_lease_until;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '18513e51179f20b3f8b954cff3400476c05be80218f3a926f76794e3d5f2cb58c8b455f2c9d78d486ac8bf4882c86d71',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT bool_and(search_interval_minutes IS NULL) FROM izvod.channels'
+
     database_query "DROP TABLE izvod.integration_credentials;
         UPDATE public._izvod_migrations SET checksum = decode(
             '788d58f57fc35f8251ae08320ad8d167662fd53ec6ad8c51e9cd71bd50e760eb4ce19561280f283ea5c1b7a8f0624793',
@@ -481,6 +502,7 @@ db_address=$(compose port db 5432)
     export PG_HOST=127.0.0.1 PGPORT="${db_address##*:}" PG_DB=izvod PG_USER=izvod PG_PASS="$POSTGRES_PASSWORD"
     cargo test --locked -p izvod-adapters --lib collection_preserves_materials_and_feed_provenance -- --ignored
     cargo test --locked -p izvod-server scheduled_workers_collect_a_due_subscription_once -- --ignored
+    cargo test --locked -p izvod-server scheduled_search_uses_the_channel_topic_once -- --ignored
 )
 expect_clean_stop_during_migration
 

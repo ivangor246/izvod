@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use anyhow::{Context, Result, bail};
-use izvod_application::channels::ChannelStore;
+use izvod_application::channels::{ChannelStore, CollectionSource};
 use izvod_domain::channels::{Channel, ChannelSettings, CollectionSchedule};
 use izvod_domain::evidence::{EvidencePolicy, EvidenceScore};
 use izvod_domain::publication_settings::{PostFormat, PublicationSettings};
@@ -11,14 +11,16 @@ use super::Postgres;
 type ChannelRow = (i32, String, String);
 
 impl ChannelStore for Postgres {
-    async fn collection_schedule(&self, id: i32) -> Result<Option<CollectionSchedule>> {
-        let row = sqlx::query_scalar::<_, Option<i64>>(
-            "SELECT collection_interval_minutes FROM izvod.channels WHERE id = $1",
-        )
-        .bind(id)
-        .fetch_optional(&self.pool)
-        .await
-        .context("Could not load collection schedule")?;
+    async fn collection_schedule(&self, id: i32, source: CollectionSource) -> Result<Option<CollectionSchedule>> {
+        let sql = match source {
+            CollectionSource::Rss => "SELECT collection_interval_minutes FROM izvod.channels WHERE id = $1",
+            CollectionSource::WebSearch => "SELECT search_interval_minutes FROM izvod.channels WHERE id = $1",
+        };
+        let row = sqlx::query_scalar::<_, Option<i64>>(sql)
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await
+            .context("Could not load collection schedule")?;
         row.map(|value| {
             let interval_minutes = value
                 .map(|minutes| {
@@ -36,9 +38,14 @@ impl ChannelStore for Postgres {
     async fn update_collection_schedule(
         &self,
         id: i32,
+        source: CollectionSource,
         schedule: CollectionSchedule,
     ) -> Result<Option<CollectionSchedule>> {
-        let result = sqlx::query("UPDATE izvod.channels SET collection_interval_minutes = $2 WHERE id = $1")
+        let sql = match source {
+            CollectionSource::Rss => "UPDATE izvod.channels SET collection_interval_minutes = $2 WHERE id = $1",
+            CollectionSource::WebSearch => "UPDATE izvod.channels SET search_interval_minutes = $2 WHERE id = $1",
+        };
+        let result = sqlx::query(sql)
             .bind(id)
             .bind(schedule.interval_minutes.map(|minutes| i64::from(minutes.get())))
             .execute(&self.pool)

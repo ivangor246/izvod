@@ -4,7 +4,7 @@ use std::future::Future;
 use anyhow::Result;
 use izvod_domain::web_url::WebUrl;
 
-use super::SearchResult;
+use super::{SearchError, SearchResult, WebSearch};
 
 pub trait ArticleReader {
     fn read_article(&self, url: &WebUrl) -> impl Future<Output = Result<String>> + Send;
@@ -25,6 +25,17 @@ pub struct CollectionReport {
     pub inserted: usize,
     pub skipped: usize,
     pub failed_urls: Vec<String>,
+}
+
+pub async fn search_and_collect(
+    store: &impl ArticleStore,
+    reader: &impl ArticleReader,
+    search: &impl WebSearch,
+    channel_id: i32,
+    topic: &str,
+) -> Result<CollectionReport, SearchError> {
+    let results = search.search(topic).await?;
+    collect(store, reader, channel_id, &results).await.map_err(SearchError::Storage)
 }
 
 pub async fn collect(
