@@ -165,12 +165,15 @@ mod tests {
             .summary
             .event_id
             .unwrap();
+        assert_eq!(material.matching_event_ids, [other_event, event]);
         assert_eq!(
             classify(&db, &Model::Together, channel, manual).await.unwrap(),
             Assignment::Ambiguous(vec![other_event, event])
         );
         let page = |before| db.list_materials(channel, queue, before, NonZeroU8::MIN);
-        assert_eq!(page(None).await?.unwrap()[0].id, manual);
+        let first_page = page(None).await?.unwrap();
+        assert_eq!(first_page[0].id, manual);
+        assert_eq!(first_page[0].matching_event_ids, [other_event, event]);
         assert_eq!(page(Some(manual)).await?.unwrap()[0].id, ambiguous);
         assert!(page(Some(ambiguous)).await?.unwrap().is_empty());
         let other = db.insert_channel(ChannelSettings::new("Other", "Weather")?).await?.id;
@@ -182,10 +185,13 @@ mod tests {
         );
         assert!(db.list_materials(-1, queue, None, NonZeroU8::MIN).await?.is_none());
         db.save_assessment(channel, manual, &good).await?;
+        let reassessed = db.find_material(channel, manual).await?.unwrap().summary;
+        assert!(reassessed.matching_event_ids.is_empty());
         assert_eq!(page(None).await?.unwrap()[0].id, ambiguous);
         db.assign(channel, ambiguous, Decision::Reviewed(event)).await?;
         let resolved = db.find_material(channel, ambiguous).await?.unwrap().summary;
         assert!(!resolved.classification_review_required);
+        assert!(resolved.matching_event_ids.is_empty());
         assert_eq!(resolved.event_id, Some(event));
         assert!(page(None).await?.unwrap().is_empty());
         db.clear_model_selection().await?;

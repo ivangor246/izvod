@@ -55,7 +55,8 @@ determines the assignment. Membership writes serialize per channel and recheck t
 Channels can opt into automatic classification independently of assessment. The worker selects unassigned
 materials assessed against the current topic with at least medium relevance, timeliness, and interest.
 A match against multiple current events puts the material in the channel's classification review queue. Manual and
-background comparisons recheck the candidate set under the channel lock before recording ambiguity. The worker
+background comparisons recheck the candidate set under the channel lock and save the matching IDs with the review
+flag. The owner sees the matches used in that decision even if the candidate window changes. The worker
 checks its lease, channel settings, and membership before saving. A new assessment invalidates an in-flight comparison.
 
 Within a channel, RSS collection identifies a material by its exact normalized article URL, including query and

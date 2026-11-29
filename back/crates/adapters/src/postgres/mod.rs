@@ -91,6 +91,9 @@ const INITIAL_SCHEMA_BEFORE_PUBLICATION_SCHEDULE: &str =
 const INITIAL_SCHEMA_BEFORE_AUTO_PREPARATION: &str =
     "06164919d01cd11be136178ddcebb269f5272a15e45620542692270ba129dddc1c7810974a6f2718eb3680e45c79ac09";
 
+const INITIAL_SCHEMA_BEFORE_MATCHING_EVENT_IDS: &str =
+    "5f3020b0f06c3fb08c53ae7694f422a7b4ddbe4fc113e0a682698af53088256162ab2b87a18f6a30c20cb70b25a91880";
+
 #[derive(Clone)]
 pub struct Postgres {
     pool: PgPool,
@@ -134,8 +137,8 @@ impl Postgres {
                     decode($10, 'hex'), decode($11, 'hex'), decode($12, 'hex'), decode($13, 'hex'),
                     decode($14, 'hex'), decode($15, 'hex'), decode($16, 'hex'), decode($17, 'hex'),
                     decode($18, 'hex'), decode($19, 'hex'), decode($20, 'hex'), decode($21, 'hex'), decode($22, 'hex'),
-                    decode($23, 'hex'), decode($24, 'hex')))
-                OR (version = 2 AND checksum = decode($25, 'hex'))
+                    decode($23, 'hex'), decode($24, 'hex'), decode($25, 'hex')))
+                OR (version = 2 AND checksum = decode($26, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -162,6 +165,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_DELIVERIES)
         .bind(INITIAL_SCHEMA_BEFORE_PUBLICATION_SCHEDULE)
         .bind(INITIAL_SCHEMA_BEFORE_AUTO_PREPARATION)
+        .bind(INITIAL_SCHEMA_BEFORE_MATCHING_EVENT_IDS)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

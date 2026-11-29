@@ -107,7 +107,8 @@ impl EventStore for Postgres {
                 let id = create_event(&mut tx, channel_id).await?;
                 sqlx::query(
                     "UPDATE izvod.materials SET event_id = $1, classification_available_at = NULL,
-                             classification_review_required = false WHERE channel_id = $2 AND id = ANY($3)",
+                        classification_review_required = false, matching_event_ids = '{}'
+                     WHERE channel_id = $2 AND id = ANY($3)",
                 )
                 .bind(id)
                 .bind(channel_id)

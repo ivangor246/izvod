@@ -19,6 +19,7 @@ fn summary(row: &PgRow) -> Result<MaterialSummary> {
         title: row.try_get("title")?,
         event_id: row.try_get("event_id")?,
         classification_review_required: row.try_get("classification_review_required")?,
+        matching_event_ids: row.try_get("matching_event_ids")?,
     })
 }
 
@@ -31,7 +32,8 @@ impl MaterialReader for Postgres {
         limit: NonZeroU8,
     ) -> Result<Option<Vec<MaterialSummary>>> {
         let rows = sqlx::query(
-            "SELECT id, article_url, title, event_id, classification_review_required FROM izvod.materials
+            "SELECT id, article_url, title, event_id, classification_review_required, matching_event_ids
+             FROM izvod.materials
              WHERE channel_id = $1 AND ($2::bigint IS NULL OR id < $2) AND (NOT $4 OR classification_review_required)
              ORDER BY id DESC LIMIT $3",
         )
@@ -50,7 +52,7 @@ impl MaterialReader for Postgres {
 
     async fn find_material(&self, channel_id: i32, material_id: i64) -> Result<Option<MaterialDetails>> {
         let row = sqlx::query(
-            "SELECT id, article_url, title, event_id, classification_review_required, body,
+            "SELECT id, article_url, title, event_id, classification_review_required, matching_event_ids, body,
                     (extract(epoch FROM published_at) * 1000000)::bigint AS published_us,
                     (extract(epoch FROM collected_at) * 1000000)::bigint AS collected_us,
                     ARRAY(SELECT feed_url FROM izvod.material_feeds WHERE material_id = m.id ORDER BY feed_url)

@@ -105,11 +105,12 @@ pub(super) async fn assign_locked(
                 [id] => *id,
                 ids => {
                     sqlx::query(
-                        "UPDATE izvod.materials SET classification_review_required = true,
+                        "UPDATE izvod.materials SET classification_review_required = true, matching_event_ids = $3,
                                 classification_available_at = NULL WHERE channel_id = $1 AND id = $2",
                     )
                     .bind(channel_id)
                     .bind(material_id)
+                    .bind(ids)
                     .execute(&mut *connection)
                     .await?;
                     return Ok(Assignment::Ambiguous(ids.to_vec()));
@@ -119,7 +120,7 @@ pub(super) async fn assign_locked(
     };
     sqlx::query(
         "UPDATE izvod.materials SET event_id = $1, classification_available_at = NULL,
-                         classification_review_required = false WHERE channel_id = $2 AND id = $3",
+                classification_review_required = false, matching_event_ids = '{}' WHERE channel_id = $2 AND id = $3",
     )
     .bind(id)
     .bind(channel_id)
@@ -136,6 +137,7 @@ mod tests {
     use izvod_application::events::{
         EventGrouper, EventGrouping, EventMaterial, EventStore, ReviewedGroups, SaveEvents,
     };
+    use izvod_application::materials::MaterialReader;
     use izvod_application::model_settings::{ModelError, ModelSelection};
     use izvod_domain::channels::ChannelSettings;
 
@@ -185,11 +187,26 @@ mod tests {
         assert_eq!(db.assign(channel, ids[2], stale).await?, Assignment::Conflict);
 
         let current = db.candidates(channel).await?;
+        let ambiguous = Decision::Compared {
+            matching_event_ids: &[second, first],
+            candidates: &current,
+        };
+        assert_eq!(
+            db.assign(channel, ids[4], ambiguous).await?,
+            Assignment::Ambiguous(vec![second, first])
+        );
         let accepted = Decision::Compared {
             matching_event_ids: &[first],
             candidates: &current,
         };
         assert_eq!(db.assign(channel, ids[2], accepted).await?, Assignment::Assigned(first));
+        let stale = Decision::Compared {
+            matching_event_ids: &[first],
+            candidates: &current,
+        };
+        assert_eq!(db.assign(channel, ids[4], stale).await?, Assignment::Conflict);
+        let pending = db.find_material(channel, ids[4]).await?.unwrap().summary;
+        assert_eq!(pending.matching_event_ids, [second, first]);
         let (a, b) = tokio::try_join!(
             db.assign(channel, ids[3], Decision::Reviewed(first)),
             db.assign(channel, ids[3], Decision::Reviewed(second)),
@@ -212,6 +229,8 @@ mod tests {
         let groups = ids[4..].iter().map(|id| vec![*id]).collect();
         let batch = ReviewedGroups::new(groups).unwrap();
         db.save_events(channel, &batch).await?;
+        let reviewed = db.find_material(channel, ids[4]).await?.unwrap().summary;
+        assert!(reviewed.matching_event_ids.is_empty());
         let recent = db.candidates(channel).await?;
         assert_eq!(recent.len(), MAX_CANDIDATES);
         assert_eq!(

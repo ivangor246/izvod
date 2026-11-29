@@ -444,6 +444,17 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.materials DROP COLUMN matching_event_ids;
+        INSERT INTO izvod.materials (channel_id, article_url, url_digest, classification_review_required)
+        SELECT min(id), 'https://example.org/old-review', sha256(convert_to('https://example.org/old-review', 'UTF8')),
+            true FROM izvod.channels;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '5f3020b0f06c3fb08c53ae7694f422a7b4ddbe4fc113e0a682698af53088256162ab2b87a18f6a30c20cb70b25a91880',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true "SELECT classification_review_required AND cardinality(matching_event_ids) = 0
+        FROM izvod.materials WHERE article_url = 'https://example.org/old-review'"
+
     database_query "ALTER TABLE izvod.channels DROP COLUMN auto_prepare;
         ALTER TABLE izvod.events DROP COLUMN preparation_available_at, DROP COLUMN evidence_material_count;
         UPDATE public._izvod_migrations SET checksum = decode(
@@ -516,7 +527,8 @@ expect_publication_settings_upgrade() {
         AND table_name = 'events' AND column_name = 'evidence')"
 
     database_query "ALTER TABLE izvod.channels DROP COLUMN auto_classify;
-        ALTER TABLE izvod.materials DROP COLUMN classification_available_at, DROP COLUMN classification_review_required;
+        ALTER TABLE izvod.materials DROP COLUMN matching_event_ids, DROP COLUMN classification_available_at,
+            DROP COLUMN classification_review_required;
         UPDATE public._izvod_migrations SET checksum = decode(
             '6ada941a199fde80b28bd7ab3df03d43588b412e10da99dde73776afb21248049c3cfad59f25070f31a2b180a7d597f6',
             'hex') WHERE version = 1 AND success"

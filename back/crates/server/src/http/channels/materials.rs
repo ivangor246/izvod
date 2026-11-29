@@ -74,6 +74,7 @@ pub(super) struct SummaryResponse {
     title: Option<String>,
     event_id: Option<i64>,
     classification_review_required: bool,
+    matching_event_ids: Vec<i64>,
 }
 
 impl From<MaterialSummary> for SummaryResponse {
@@ -84,6 +85,7 @@ impl From<MaterialSummary> for SummaryResponse {
             title: material.title,
             event_id: material.event_id,
             classification_review_required: material.classification_review_required,
+            matching_event_ids: material.matching_event_ids,
         }
     }
 }

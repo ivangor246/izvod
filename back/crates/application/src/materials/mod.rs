@@ -19,6 +19,7 @@ pub struct MaterialSummary {
     pub title: Option<String>,
     pub event_id: Option<i64>,
     pub classification_review_required: bool,
+    pub matching_event_ids: Vec<i64>,
 }
 
 pub struct MaterialDetails {

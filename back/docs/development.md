@@ -173,11 +173,15 @@ A new material stores the submitted article URL and downloaded body. Its title a
 An invalid link returns `422`, a missing channel returns `404`, and a blocked or unreadable document returns `502`.
 
 `GET /api/v1/channels/{id}/materials` lists saved materials in descending ID order. Each item contains `id`,
-`article_url`, `title`, nullable `event_id`, and `classification_review_required`.
+`article_url`, `title`, nullable `event_id`, `classification_review_required`, and `matching_event_ids`.
 The default page size is 50. Set `limit` to 1–100 and pass the last ID from the
 previous page as `before_id` to continue. For example, `?limit=20&before_id=135` returns IDs below 135.
 Add `queue=classification_review` to list only materials awaiting a choice between matching events.
 Keep this filter when paging. An empty page returns `[]`. An invalid queue or pagination value returns `400`.
+
+Each item's `matching_event_ids` lists the matches from its last ambiguous comparison, in comparison order.
+Reading the queue or the material details makes no model call. Assignment or reassessment clears the list.
+Materials already awaiting review before the upgrade keep their flag and have an empty list until compared again.
 
 `GET /api/v1/channels/{id}/materials/{material_id}` also returns `body`, `published_at`, `collected_at`, and
 `feed_urls`. Dates use RFC 3339 in UTC. The title, body, and publication date may be `null`. The body can contain

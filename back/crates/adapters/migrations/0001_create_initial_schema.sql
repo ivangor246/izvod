@@ -78,6 +78,9 @@ CREATE TABLE IF NOT EXISTS izvod.materials (
 ALTER TABLE izvod.materials
     ADD COLUMN IF NOT EXISTS assessment jsonb CHECK (jsonb_typeof(assessment) = 'object'),
     ADD COLUMN IF NOT EXISTS classification_review_required boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS matching_event_ids bigint[] NOT NULL DEFAULT '{}'
+        CHECK (cardinality(matching_event_ids) = 0 OR
+               (classification_review_required AND cardinality(matching_event_ids) >= 2)),
     ADD COLUMN IF NOT EXISTS classification_available_at timestamptz,
     ADD COLUMN IF NOT EXISTS assessment_available_at timestamptz;
 
