@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
-use izvod_application::assessment::{self, AssessmentError, MaterialAssessment};
+use izvod_application::assessment::{self, AssessmentError, AssessmentStore, MaterialAssessment, SavedAssessment};
 use izvod_application::materials::{MaterialReader, MaterialSummary};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -88,12 +88,24 @@ pub(super) async fn fetch(
     }))
 }
 
+pub(super) async fn saved_assessment(
+    State(database): State<Postgres>,
+    Path((channel_id, material_id)): Path<(i32, i64)>,
+) -> Result<Json<SavedAssessment>, StatusCode> {
+    database
+        .saved_assessment(channel_id, material_id)
+        .await
+        .map_err(internal_error)?
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
 pub(super) async fn assess(
     State(database): State<Postgres>,
     Extension(models): Extension<ModelClient>,
     Path((channel_id, material_id)): Path<(i32, i64)>,
 ) -> Result<Json<MaterialAssessment>, StatusCode> {
-    assessment::preview(&database, &models, channel_id, material_id)
+    assessment::assess_and_save(&database, &models, channel_id, material_id)
         .await
         .map(Json)
         .map_err(|error| match error {

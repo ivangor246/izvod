@@ -1,7 +1,6 @@
 use std::num::NonZeroU8;
 
 use anyhow::{Context, Result};
-use izvod_application::assessment::{AssessmentInput, AssessmentSource};
 use izvod_application::materials::{MaterialDetails, MaterialReader, MaterialSummary};
 use izvod_application::rss::collection::MaterialStore;
 use izvod_application::search::SearchResult;
@@ -71,31 +70,6 @@ impl MaterialReader for Postgres {
                 published_at: published.map(Timestamp::from_microsecond).transpose()?,
                 collected_at: Timestamp::from_microsecond(row.try_get("collected_us")?)?,
                 feed_urls: row.try_get("feed_urls")?,
-            })
-        })
-        .transpose()
-    }
-}
-
-impl AssessmentSource for Postgres {
-    async fn assessment_input(&self, channel_id: i32, material_id: i64) -> Result<Option<AssessmentInput>> {
-        let row = sqlx::query(
-            "SELECT c.topic, m.title, m.body, (extract(epoch FROM m.published_at) * 1000000)::bigint AS published_us
-             FROM izvod.materials m JOIN izvod.channels c ON c.id = m.channel_id
-             WHERE m.channel_id = $1 AND m.id = $2",
-        )
-        .bind(channel_id)
-        .bind(material_id)
-        .fetch_optional(&self.pool)
-        .await
-        .context("Could not load the material for assessment")?;
-        row.map(|row| {
-            let published: Option<i64> = row.try_get("published_us")?;
-            Ok(AssessmentInput {
-                topic: row.try_get("topic")?,
-                title: row.try_get("title")?,
-                body: row.try_get("body")?,
-                published_at: published.map(Timestamp::from_microsecond).transpose()?,
             })
         })
         .transpose()
@@ -196,6 +170,7 @@ impl MaterialStore for Postgres {
 
 #[cfg(test)]
 mod tests {
+    use izvod_application::assessment::AssessmentStore;
     use izvod_application::channels::ChannelStore;
     use izvod_application::rss::{AddSourceResult, RssSourceStore};
     use izvod_application::search::collection::{ArticleReader, collect};

@@ -215,6 +215,8 @@ request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
 assert request("GET", materials_url, 200) == []
 request("GET", f"{missing_url}/materials", 404)
+request("GET", f"{materials_url}/1/assessment", 401, authenticated=False)
+request("GET", f"{materials_url}/1/assessment", 404)
 request("POST", f"{materials_url}/1/assessment", 401, authenticated=False)
 request("POST", f"{materials_url}/1/assessment", 404)
 request("GET", f"{materials_url}/1", 404)
@@ -326,6 +328,16 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.materials DROP COLUMN assessment;
+        INSERT INTO izvod.materials (channel_id, article_url, url_digest)
+        SELECT min(id), 'https://example.org/baseline', sha256(convert_to('https://example.org/baseline', 'UTF8'))
+        FROM izvod.channels;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            'b4a956d4d0a512a5b16a956dee41c5ff5411411727c42bc3bf033508c7cc1ad547f7a2ec12e11771dca572e2db45bef0',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true "SELECT assessment IS NULL FROM izvod.materials WHERE article_url = 'https://example.org/baseline'"
+
     database_query "DROP TABLE izvod.model_settings;
         UPDATE public._izvod_migrations SET checksum = decode(
             'ff8288debcddf749ba016a4f13256f98dee399a8dbbba672162750118c82adac00838f725ede9a84ac0c55811c1ce673',
@@ -537,7 +549,7 @@ db_address=$(compose port db 5432)
 (
     cd "$project_root/back"
     export PG_HOST=127.0.0.1 PGPORT="${db_address##*:}" PG_DB=izvod PG_USER=izvod PG_PASS="$POSTGRES_PASSWORD"
-    cargo test --locked -p izvod-adapters --lib collection_preserves_materials_and_feed_provenance -- --ignored
+    cargo test --locked -p izvod-adapters --lib postgres:: -- --ignored
     cargo test --locked -p izvod-server scheduled_workers_collect_a_due_subscription_once -- --ignored
     cargo test --locked -p izvod-server scheduled_search_uses_the_channel_topic_once -- --ignored
 )

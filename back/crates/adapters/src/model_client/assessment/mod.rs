@@ -45,8 +45,9 @@ impl MaterialAssessor for ModelClient {
         &self,
         selection: &ModelSelection,
         article: AssessmentInput,
+        assessed_at: Timestamp,
     ) -> Result<MaterialAssessment, ModelError> {
-        let request = tokio::task::spawn_blocking(move || request(article, Timestamp::now()))
+        let request = tokio::task::spawn_blocking(move || request(article, assessed_at))
             .await
             .map_err(|_| ModelError::Provider)?;
         parse_reply(&self.chat(selection, request, 1024).await?)

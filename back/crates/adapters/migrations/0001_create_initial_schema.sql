@@ -71,6 +71,9 @@ CREATE TABLE IF NOT EXISTS izvod.materials (
     UNIQUE (channel_id, url_digest)
 );
 
+ALTER TABLE izvod.materials
+    ADD COLUMN IF NOT EXISTS assessment jsonb CHECK (jsonb_typeof(assessment) = 'object');
+
 CREATE TABLE IF NOT EXISTS izvod.material_feeds (
     material_id bigint NOT NULL REFERENCES izvod.materials ON DELETE CASCADE,
     feed_url text NOT NULL,

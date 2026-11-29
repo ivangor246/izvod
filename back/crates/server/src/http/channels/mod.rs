@@ -84,7 +84,9 @@ pub(super) fn router(
         .route("/api/v1/channels/{id}/materials/{material_id}", get(materials::fetch))
         .route(
             "/api/v1/channels/{id}/materials/{material_id}/assessment",
-            post(materials::assess).layer(Extension(models)),
+            get(materials::saved_assessment)
+                .post(materials::assess)
+                .layer(Extension(models)),
         )
         .route("/api/v1/channels/{id}/rss-sources", get(rss::list).post(rss::add))
         .route("/api/v1/channels/{id}/rss-sources/{source_id}", delete(rss::remove))

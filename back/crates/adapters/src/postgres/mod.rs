@@ -1,3 +1,4 @@
+mod assessments;
 mod channels;
 mod credentials;
 mod materials;
@@ -47,6 +48,9 @@ const INITIAL_SCHEMA_BEFORE_SEARCH_SCHEDULE: &str =
 const INITIAL_SCHEMA_BEFORE_MODEL_SETTINGS: &str =
     "ff8288debcddf749ba016a4f13256f98dee399a8dbbba672162750118c82adac00838f725ede9a84ac0c55811c1ce673";
 
+const INITIAL_SCHEMA_BEFORE_MATERIAL_ASSESSMENTS: &str =
+    "b4a956d4d0a512a5b16a956dee41c5ff5411411727c42bc3bf033508c7cc1ad547f7a2ec12e11771dca572e2db45bef0";
+
 #[derive(Clone)]
 pub struct Postgres {
     pool: PgPool,
@@ -87,8 +91,8 @@ impl Postgres {
                     decode($1, 'hex'), decode($2, 'hex'), decode($3, 'hex'),
                     decode($4, 'hex'), decode($5, 'hex'), decode($6, 'hex'),
                     decode($7, 'hex'), decode($8, 'hex'), decode($9, 'hex'),
-                    decode($10, 'hex'), decode($11, 'hex'), decode($12, 'hex')))
-                OR (version = 2 AND checksum = decode($13, 'hex'))
+                    decode($10, 'hex'), decode($11, 'hex'), decode($12, 'hex'), decode($13, 'hex')))
+                OR (version = 2 AND checksum = decode($14, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -103,6 +107,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_INTEGRATION_CREDENTIALS)
         .bind(INITIAL_SCHEMA_BEFORE_SEARCH_SCHEDULE)
         .bind(INITIAL_SCHEMA_BEFORE_MODEL_SETTINGS)
+        .bind(INITIAL_SCHEMA_BEFORE_MATERIAL_ASSESSMENTS)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

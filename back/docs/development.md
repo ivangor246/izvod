@@ -176,7 +176,13 @@ Each call sends the channel topic, current time, publication date (when known), 
 16 KiB of article text to the selected model. For HTML, the server extracts text from the first article, main
 element, or body, in that order. Cloud models receive this data through the provider's API.
 The response contains `relevance`, `timeliness`, `interest` (each `low`, `medium`, `high`, or `unknown`)
-and a short `reason`. The preview is returned directly. Repeating it requests a fresh assessment.
+and a short `reason`. Each successful call saves its result before returning it. If two calls overlap, the last
+successful write wins. A failed refresh preserves the previously saved assessment.
+
+An authenticated `GET` on the same path reads the saved record without contacting the provider. The `result` field
+contains the POST response. The other fields are the original `topic`, `provider`, `model`, and `assessed_at`
+(the UTC timestamp supplied to the model). Changing the topic or model settings preserves this record.
+GET returns `404` if the material has no saved assessment.
 
 A missing material or one outside the channel returns `404`. Model configuration and upstream errors use the same
 status codes as the model probe. An invalid assessment from the provider returns `502`.

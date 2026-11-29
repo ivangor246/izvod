@@ -24,11 +24,21 @@ pub struct MaterialAssessment {
     pub reason: String,
 }
 
+#[derive(Debug, Deserialize, Serialize)]
+pub struct SavedAssessment {
+    pub topic: String,
+    pub provider: String,
+    pub model: String,
+    pub assessed_at: Timestamp,
+    pub result: MaterialAssessment,
+}
+
 pub trait MaterialAssessor {
     fn assess(
         &self,
         selection: &ModelSelection,
         article: AssessmentInput,
+        assessed_at: Timestamp,
     ) -> impl Future<Output = Result<MaterialAssessment, ModelError>> + Send;
 }
 
@@ -39,14 +49,28 @@ pub struct AssessmentInput {
     pub published_at: Option<Timestamp>,
 }
 
-pub trait AssessmentSource {
+pub trait AssessmentStore {
     fn assessment_input(
         &self,
         channel_id: i32,
         material_id: i64,
     ) -> impl Future<Output = Result<Option<AssessmentInput>>> + Send;
+
+    fn save_assessment(
+        &self,
+        channel_id: i32,
+        material_id: i64,
+        assessment: &SavedAssessment,
+    ) -> impl Future<Output = Result<bool>> + Send;
+
+    fn saved_assessment(
+        &self,
+        channel_id: i32,
+        material_id: i64,
+    ) -> impl Future<Output = Result<Option<SavedAssessment>>> + Send;
 }
 
+#[derive(Debug)]
 pub enum AssessmentError {
     MissingMaterial,
     MissingModel,
@@ -54,8 +78,8 @@ pub enum AssessmentError {
     Model(ModelError),
 }
 
-pub async fn preview(
-    store: &(impl AssessmentSource + ModelSettingsStore),
+pub async fn assess_and_save(
+    store: &(impl AssessmentStore + ModelSettingsStore),
     assessor: &impl MaterialAssessor,
     channel_id: i32,
     material_id: i64,
@@ -70,8 +94,25 @@ pub async fn preview(
         .await
         .map_err(AssessmentError::Storage)?
         .ok_or(AssessmentError::MissingModel)?;
-    assessor
-        .assess(&selection, article)
+    let assessed_at = Timestamp::now();
+    let topic = article.topic.clone();
+    let result = assessor
+        .assess(&selection, article, assessed_at)
         .await
-        .map_err(AssessmentError::Model)
+        .map_err(AssessmentError::Model)?;
+    let saved = SavedAssessment {
+        topic,
+        provider: selection.provider.as_str().to_owned(),
+        model: selection.model().to_owned(),
+        assessed_at,
+        result,
+    };
+    if !store
+        .save_assessment(channel_id, material_id, &saved)
+        .await
+        .map_err(AssessmentError::Storage)?
+    {
+        return Err(AssessmentError::MissingMaterial);
+    }
+    Ok(saved.result)
 }
