@@ -95,7 +95,10 @@ Each generated draft is an immutable event revision. Its evidence snapshot retai
 reason, material roles, and policy result at generation time. The server appends source URLs and counts them toward
 the channel's text limit. A later evidence check or format change leaves previous revisions available for review.
 
-Owner review is the default. Approval applies to a specific draft version. Each channel can opt into automatic
+Owner review is the default. An edit creates a pending revision with its original evidence and source links.
+Only the latest revision accepts review decisions. Approval requires the reviewed evidence and format to be current.
+Historical decisions remain attached to the corresponding versions.
+Each channel can opt into automatic
 publishing for drafts that meet its evidence policy. Collection runs on its own interval. Scheduled delivery uses
 weekday and time slots in the channel's time zone, with at most one post per slot. Missed slots are skipped.
 

@@ -243,6 +243,13 @@ request("GET", f"{draft_url}?version=0", 400)
 request("POST", draft_url, 404, {"expected_version": 0})
 for invalid in [{}, [0], {"expected_version": -1}]:
     request("POST", draft_url, 422, invalid)
+for url, payload in [(draft_url, {"expected_version": 1, "text": "Edited"}),
+                     (f"{draft_url}/review", {"expected_version": 1, "status": "approved"})]:
+    request("PUT", url, 401, payload, authenticated=False)
+    request("PUT", url, 404, payload)
+    request("PUT", url, 422, {**payload, "expected_version": 0})
+    request("PUT", url, 422, {})
+request("PUT", f"{draft_url}/review", 422, {"expected_version": 1, "status": "published"})
 attach_url = f"{events_url}/1/materials/1"
 classify_url = f"{channel_url}/materials/1/classify"
 request("PUT", attach_url, 401, authenticated=False)
@@ -385,6 +392,14 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.event_drafts DROP COLUMN owner_approved;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '4dedf35139c21a0084b5c4b829fe8ed90ff6313f2469acb3d34622cdb98574f0289c36a783c708c4bf5f6b5bdb94e3a3',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true "SELECT EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'izvod'
+        AND table_name = 'event_drafts' AND column_name = 'owner_approved')"
+
     database_query "DROP TABLE izvod.event_drafts;
         UPDATE public._izvod_migrations SET checksum = decode(
             '8cad3f2bdd3a046474cb5dfb00edefe106b98c193f7aa8701e4d15c619ec2d7c1eaed92175a03fed5abb8c94cdf84e68',

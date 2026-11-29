@@ -107,8 +107,13 @@ pub(super) fn router(
         .route(
             "/api/v1/channels/{id}/events/{event_id}/draft",
             get(events::drafts::fetch)
+                .put(events::drafts::edit)
                 .post(events::drafts::generate)
                 .layer(Extension(models.clone())),
+        )
+        .route(
+            "/api/v1/channels/{id}/events/{event_id}/draft/review",
+            put(events::drafts::review),
         )
         .route(
             "/api/v1/channels/{id}/events/{event_id}/evidence",

@@ -128,3 +128,6 @@ CREATE TABLE IF NOT EXISTS izvod.event_drafts (
     PRIMARY KEY (channel_id, event_id, version),
     FOREIGN KEY (channel_id, event_id) REFERENCES izvod.events (channel_id, id) ON DELETE CASCADE
 );
+
+ALTER TABLE izvod.event_drafts
+    ADD COLUMN IF NOT EXISTS owner_approved boolean;

@@ -309,6 +309,25 @@ A stale version or a change to the evidence snapshot or format during generation
 If citations leave no space for text, generation returns `422` before calling the provider.
 An invalid or oversized model reply returns `502`. The previous draft stays available after a failed request.
 
+### Editing and reviewing a draft
+
+To edit the latest version, send `PUT` to the draft endpoint with `expected_version` and `text`.
+Start with the full text returned by GET. Edit the body and keep the blank line and source URLs at the end.
+The server applies the same text and length checks as generation. A successful edit returns `201` with a new pending
+revision. Submitting the same normalized text returns the existing revision with `200` and preserves its review.
+Each edit retains the original model, generation time, and evidence, and sets `edited_at` to the time of the edit.
+Generated revisions, including those created before this feature, have a null `edited_at`.
+
+To record a decision, send `PUT /api/v1/channels/{id}/events/{event_id}/draft/review`, for example
+`{"expected_version":2,"status":"approved"}`. Use `rejected` to decline the revision or `pending` to reopen it.
+Success returns `204`. Read `review_status` on the draft to see the decision. It belongs to that revision.
+New revisions and drafts upgraded from earlier databases start as `pending`.
+
+Both operations require an owner session and the latest positive version number. A missing draft returns `404`
+and an outdated version returns `409`. Changed edits and approvals also return `409` if the format or evidence
+snapshot has changed since generation. Generate a new revision to review the updated inputs. The owner may approve
+a current report that needs manual review, including one with contradictions. An approval records a decision only.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are
