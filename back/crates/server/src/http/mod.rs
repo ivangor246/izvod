@@ -1,5 +1,6 @@
 mod channels;
 mod credentials;
+mod model_settings;
 mod owner_sessions;
 
 use std::sync::Arc;
@@ -27,6 +28,7 @@ pub fn router(
         .with_state(database.clone())
         .merge(channels::router(database.clone(), documents, search))
         .merge(credentials::router(database.clone(), credentials))
+        .merge(model_settings::router(database.clone()))
         .merge(owner_sessions::router(database))
 }
 

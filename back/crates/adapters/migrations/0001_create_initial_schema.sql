@@ -5,6 +5,12 @@ CREATE TABLE IF NOT EXISTS izvod.integration_credentials (
     ciphertext bytea NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS izvod.model_settings (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    provider text NOT NULL CHECK (provider IN ('openai', 'anthropic', 'deepseek', 'yandex', 'ollama')),
+    model text NOT NULL CHECK (btrim(model) <> '')
+);
+
 CREATE TABLE IF NOT EXISTS izvod.owner_credentials (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     password_hash text NOT NULL

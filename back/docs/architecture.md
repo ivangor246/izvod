@@ -13,7 +13,8 @@ The application depends on the domain. Adapters implement application interfaces
 Keep provider types inside their adapters so a new search engine or publisher leaves editorial rules intact.
 
 Brave Search is the first search adapter. The `genai` adapter connects to OpenAI, Claude, DeepSeek, Alice AI through
-Yandex AI Studio, and Ollama. The owner chooses the model in the dashboard. The Telegram adapter delivers a single text
+Yandex AI Studio, and Ollama. One provider and model selection applies to all channels. The owner can change it
+independently of the stored integration keys. The Telegram adapter delivers a single text
 post with source links.
 
 ## Rust module layout

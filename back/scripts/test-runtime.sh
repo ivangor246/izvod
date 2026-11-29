@@ -139,6 +139,23 @@ for provider in providers:
     assert request("GET", credential, 200) == {"configured": False}
 request("PUT", f"{integrations_url}/unknown/credential", 404, {"api_key": "fixture"})
 
+model_url = f"http://{host}/api/v1/settings/model"
+local = {"provider": "ollama", "model": "fixture:local"}
+request("GET", model_url, 401, authenticated=False)
+request("PUT", model_url, 401, local, authenticated=False)
+request("DELETE", model_url, 401, authenticated=False)
+assert request("GET", model_url, 200) is None
+for provider in ["openai", "anthropic", "deepseek", "yandex", "ollama"]:
+    selection = {"provider": provider, "model": "fixture:local"}
+    assert request("PUT", model_url, 200, {**selection, "model": " fixture:local "}) == selection
+    assert request("GET", model_url, 200) == selection
+for invalid in [{**local, "provider": "brave-search"}, {**local, "model": " "}, ["ollama", "model"], {}]:
+    request("PUT", model_url, 422, invalid)
+assert request("GET", model_url, 200) == local
+request("DELETE", model_url, 204)
+request("DELETE", model_url, 204)
+assert request("GET", model_url, 200) is None
+
 request("GET", channels_url, 401, authenticated=False)
 request("POST", channels_url, 401, {"name": "News", "topic": "Science"}, authenticated=False)
 request("POST", channels_url, 422, {"name": " ", "topic": "Science"})
@@ -303,6 +320,13 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "DROP TABLE izvod.model_settings;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            'ff8288debcddf749ba016a4f13256f98dee399a8dbbba672162750118c82adac00838f725ede9a84ac0c55811c1ce673',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT NOT EXISTS (SELECT FROM izvod.model_settings)'
+
     database_query "ALTER TABLE izvod.channels DROP COLUMN search_interval_minutes,
         DROP COLUMN search_last_attempt_at, DROP COLUMN search_lease_until;
         UPDATE public._izvod_migrations SET checksum = decode(

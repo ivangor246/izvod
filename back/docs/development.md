@@ -47,6 +47,16 @@ and `yandex` for Yandex AI Studio. Each key is shared across channels.
 
 These endpoints return `503` when the master key is unset. A malformed master key prevents server startup.
 
+## Model selection
+
+Owner sessions can manage the deployment-wide model at `/api/v1/settings/model`.
+`PUT` accepts a JSON object with `provider` and `model` and returns the saved selection.
+Use `openai`, `anthropic`, `deepseek`, `yandex`, or `ollama` and the model identifier used by that provider.
+The server trims surrounding spaces. An empty identifier, a control character, or an unknown provider returns `422`.
+
+`GET` returns the saved object or `null` when no model is selected. `DELETE` clears the selection and returns `204`.
+Selection works before credentials are configured. Saving a model makes no provider request.
+
 ## Channels
 
 `GET /api/v1/channels` lists channels by ID. `POST /api/v1/channels` creates a channel and returns it with `201`.
