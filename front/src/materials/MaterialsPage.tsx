@@ -17,8 +17,10 @@ export function MaterialsPage({ channel, t, onExpired }: Props) {
   const [cursors, setCursors] = useState<string[]>([])
   const [revision, setRevision] = useState(0)
   const [opened, setOpened] = useState<string>()
+  const [reviewOnly, setReviewOnly] = useState(false)
   const before = cursors.at(-1)
-  const load = useCallback((signal: AbortSignal) => materials(channel.id, before, signal), [channel.id, before])
+  const load = useCallback((signal: AbortSignal) => materials(channel.id, before, reviewOnly, signal),
+    [channel.id, before, reviewOnly])
 
   function refresh() {
     setCursors([])
@@ -33,9 +35,16 @@ export function MaterialsPage({ channel, t, onExpired }: Props) {
         <AssessmentSettings channel={channel} t={t} onExpired={onExpired} />
       </div>
       <ArticleImport channel={channel.id} t={t} onImported={refresh} onOpen={setOpened} onExpired={onExpired} />
-      <MaterialRead key={`${revision}-${before ?? 'first'}`} t={t} load={load} onExpired={onExpired}>{items => (
+      <label className="review-filter">
+        <input type="checkbox" checked={reviewOnly} onChange={event => {
+          setReviewOnly(event.target.checked)
+          setCursors([])
+        }} /> {t.reviewOnly}
+      </label>
+      <MaterialRead key={`${reviewOnly}-${revision}-${before ?? 'first'}`}
+        t={t} load={load} onExpired={onExpired}>{items => (
         <>
-          {items.length === 0 ? <p className="empty">{t.noMaterials}</p> :
+          {items.length === 0 ? <p className="empty">{reviewOnly ? t.noReview : t.noMaterials}</p> :
             <ul className="material-list">{items.slice(0, pageSize).map(item => (
               <li key={item.id}>
                 <button className="channel-link" onClick={() => setOpened(item.id)}>
@@ -53,7 +62,7 @@ export function MaterialsPage({ channel, t, onExpired }: Props) {
         {t.previousPage}
       </button>}
       {opened !== undefined && <MaterialDialog channel={channel.id} id={opened} t={t} onExpired={onExpired}
-        onClose={() => setOpened(undefined)} />}
+        onChanged={() => setRevision(n => n + 1)} onClose={() => setOpened(undefined)} />}
     </main>
   )
 }

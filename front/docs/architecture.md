@@ -36,6 +36,10 @@ Opening material details reads the saved assessment. A manual assessment sends o
 then reloads the stored result with its original topic, model, and timestamp. After an unconfirmed request, the
 owner can check the stored result. Automatic assessment is configured per channel from its materials page.
 
+Manual classification and owner assignments reload the material and its list page. A conflict triggers a read of the
+stored membership and candidates. Expanding a candidate loads its latest member as a representative source.
+The event review filter stays active across pages and uses its own pagination cursor.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

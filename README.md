@@ -20,6 +20,8 @@ writing style, character limit, and whether scheduled posts require owner approv
 Open **Materials** for a channel to import an article by URL or browse its collected articles, source links, and text.
 Open an article to read its saved assessment or ask the selected model to rate relevance, timeliness, and interest.
 Choose **Automatic assessment** on the materials page to include new and previously collected articles without ratings.
+Choose **Find matching event** in a material's details to classify it. Use **Needs event review** to find ambiguous
+matches, inspect the latest article from each suggested event, and assign the material or create a separate event.
 Choose **Schedule** to set weekly times in the channel's time zone. Save an empty schedule to turn off scheduled posts.
 After [setting the server master key](back/docs/development.md#integration-credentials), open **Integration keys**
 to manage the shared Telegram bot token, search key, and AI provider keys. Grant the bot posting rights in the target

@@ -130,7 +130,9 @@ figcaption a { text-decoration: underline; text-underline-offset: .2em; }
 .material-details details { margin-top: 1.25rem; }
 .material-details summary { cursor: pointer; }
 .material-details pre { margin-top: .5rem; white-space: pre-wrap; font-size: .875rem; }
-.material-assessment { margin-top: 1.25rem; border-top: 1px solid var(--line); }
+.material-assessment, .material-assignment { margin-top: 1.25rem; border-top: 1px solid var(--line); }
+.material-assignment button, .material-assignment .field-help { margin-top: .75rem; }
+.review-filter { display: block; margin-block: 1rem; }
 .assessment-ratings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
 .assessment-ratings dt { font-size: .875rem; }
 .assessment-reason, .material-assessment .field-help, .material-assessment button { margin-top: .75rem; }

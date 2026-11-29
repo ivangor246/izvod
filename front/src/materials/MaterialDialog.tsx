@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react'
 import type { Messages } from '../copy'
 import { EditorDialog } from '../components/EditorDialog'
 import { Timestamp } from '../components/Timestamp'
+import { EventAssignment } from './EventAssignment'
+import { SourceLink } from './SourceLink'
 import { Assessment } from './Assessment'
 import { materialDetails } from './api'
 import { MaterialRead } from './MaterialRead'
@@ -10,22 +12,27 @@ interface Props {
   channel: number
   id: string
   t: Messages
+  onChanged: () => void
   onClose: () => void
   onExpired: () => void
 }
 
-function SourceLink({ url }: { url: string }) {
-  if (!/^https?:\/\//i.test(url)) return <span>{url}</span>
-  return <a className="channel-link" href={url} target="_blank" rel="noreferrer">{url}</a>
-}
+export function MaterialDialog({ channel, id, t, onClose, onChanged, onExpired }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [conflict, setConflict] = useState(false)
 
-export function MaterialDialog({ channel, id, t, onClose, onExpired }: Props) {
-  const [assessing, setAssessing] = useState(false)
+  function reload(conflicted = false) {
+    setConflict(conflicted)
+    setRevision(n => n + 1)
+    onChanged()
+  }
+
   const load = useCallback((signal: AbortSignal) => materialDetails(channel, id, signal), [channel, id])
 
   return (
-    <EditorDialog title={t.materialDetails} busy={assessing} onClose={onClose}>
-      <MaterialRead t={t} load={load} onExpired={onExpired}>{item => (
+    <EditorDialog title={t.materialDetails} busy={busy} onClose={onClose}>
+      <MaterialRead key={revision} t={t} load={load} onExpired={onExpired}>{item => (
         <article className="material-details">
           {item.title && <h3>{item.title}</h3>}
           <dl>
@@ -39,11 +46,15 @@ export function MaterialDialog({ channel, id, t, onClose, onExpired }: Props) {
           </dl>
           {item.body ? <details><summary>{t.sourceBody}</summary><pre>{item.body}</pre></details> :
             <p className="field-help">{t.noBody}</p>}
-          <Assessment channel={channel} id={id} t={t} onExpired={onExpired} onBusy={setAssessing} />
+          <fieldset disabled={busy} className="material-tools">
+            <Assessment channel={channel} id={id} t={t} onExpired={onExpired} onBusy={setBusy} onChanged={reload} />
+            <EventAssignment channel={channel} material={item} t={t} conflict={conflict} onReload={reload}
+              onExpired={onExpired} onBusy={setBusy} />
+          </fieldset>
         </article>
       )}</MaterialRead>
       <div className="editor-actions">
-        <button className="secondary" disabled={assessing} onClick={onClose}>{t.close}</button>
+        <button className="secondary" disabled={busy} onClick={onClose}>{t.close}</button>
       </div>
     </EditorDialog>
   )

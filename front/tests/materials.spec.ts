@@ -59,11 +59,13 @@ test('owner imports an article, reads its source and can reopen a duplicate', as
 test('material pages use the exact cursor and do not skip the lookahead record', async ({ page }) => {
   const ids = Array.from({ length: 21 }, (_, i) => 9007199254741050n - BigInt(i))
   const queries: string[] = []
+  const queues: (string | null)[] = []
   await page.route(list, route => {
     const params = new URL(route.request().url()).searchParams
     expect(params.get('limit')).toBe('21')
     const cursor = params.get('before_id')
     queries.push(cursor ?? 'first')
+    queues.push(params.get('queue'))
     const items = cursor ? ids.filter(id => id < BigInt(cursor)) : ids
     const body = items.map(id => `{"id":${id},"title":"Article ${id}","article_url":"https://example.org/${id}"}`)
     return route.fulfill({ contentType: 'application/json', body: '[' + body.join(',') + ']' })
@@ -75,7 +77,14 @@ test('material pages use the exact cursor and do not skip the lookahead record',
   await expect(next).toHaveCount(0)
   await page.getByRole('button', { name: 'Previous page' }).click()
   await expect(next).toBeVisible()
-  expect(queries).toEqual(['first', ids[19].toString(), 'first'])
+  await next.click()
+  await expect(next).toHaveCount(0)
+  await page.getByLabel('Needs event review').check()
+  await next.click()
+  await expect(page.getByRole('button', { name: `Article ${ids[20]}` })).toBeVisible()
+  const cursor = ids[19].toString()
+  expect(queries).toEqual(['first', cursor, 'first', cursor, 'first', cursor])
+  expect(queues).toEqual([null, null, null, null, 'classification_review', 'classification_review'])
 })
 
 test('owner retries a failed read, keeps a rejected URL and signs in again on session expiry', async ({ page }) => {

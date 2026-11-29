@@ -10,6 +10,7 @@ interface Props {
   t: Messages
   onExpired: () => void
   onBusy: (busy: boolean) => void
+  onChanged: () => void
 }
 
 type Phase = 'loading' | 'ready' | 'running' | 'readFailed' | 'uncertain' | 'missing'
@@ -33,7 +34,7 @@ function AssessmentResult({ saved, t }: { saved: SavedAssessment; t: Messages })
   )
 }
 
-export function Assessment({ channel, id, t, onExpired, onBusy }: Props) {
+export function Assessment({ channel, id, t, onExpired, onBusy, onChanged }: Props) {
   const [saved, setSaved] = useState<SavedAssessment | null>(null)
   const [phase, setPhase] = useState<Phase>('loading')
   const [issue, setIssue] = useState<Issue>()
@@ -75,7 +76,7 @@ export function Assessment({ channel, id, t, onExpired, onBusy }: Props) {
     onBusy(true)
     try {
       await assessMaterial(channel, id, controller.signal)
-      if (!controller.signal.aborted) reload()
+      if (!controller.signal.aborted) onChanged()
     } catch (failure) {
       if (controller.signal.aborted) return
       const code = failure instanceof ApiError ? failure.status : 0
@@ -104,7 +105,9 @@ export function Assessment({ channel, id, t, onExpired, onBusy }: Props) {
       {phase === 'missing' && <p className="error" role="alert">{t.materialMissing}</p>}
       {(phase === 'uncertain' || phase === 'readFailed') && <>
         <p role="alert" className="error">{phase === 'uncertain' ? t.assessmentUnknown : t.assessmentLoadFailed}</p>
-        <button className="secondary" onClick={reload}>{t.loadAssessment}</button>
+        <button className="secondary" onClick={phase === 'uncertain' ? () => onChanged() : reload}>
+          {t.loadAssessment}
+        </button>
       </>}
       {issue && <p role="alert" className="error">{t[issue]}</p>}
       {(phase === 'ready' || phase === 'running') && <>
