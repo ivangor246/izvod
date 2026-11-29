@@ -10,6 +10,16 @@ use super::Postgres;
 
 type ChannelRow = (i32, String, String);
 
+impl Postgres {
+    pub(super) async fn channel_exists(&self, channel: i32) -> Result<bool> {
+        sqlx::query_scalar("SELECT EXISTS (SELECT FROM izvod.channels WHERE id = $1)")
+            .bind(channel)
+            .fetch_one(&self.pool)
+            .await
+            .context("Could not check whether the channel exists")
+    }
+}
+
 impl ChannelStore for Postgres {
     async fn collection_schedule(&self, id: i32, source: CollectionSource) -> Result<Option<CollectionSchedule>> {
         let sql = match source {

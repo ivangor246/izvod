@@ -41,11 +41,7 @@ impl MaterialReader for Postgres {
         .await
         .context("Could not list channel materials")?;
         if rows.is_empty() {
-            let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM izvod.channels WHERE id = $1)")
-                .bind(channel_id)
-                .fetch_one(&self.pool)
-                .await?;
-            return Ok(exists.then(Vec::new));
+            return Ok(self.channel_exists(channel_id).await?.then(Vec::new));
         }
         Ok(Some(rows.iter().map(summary).collect::<Result<_>>()?))
     }

@@ -258,6 +258,12 @@ for invalid in [{}, {"material_ids": [1]}, {"material_ids": [2, 2]}, {"material_
     request("POST", preview_url, 422, invalid)
 
 events_url = f"{channel_url}/events"
+request("GET", events_url, 401, authenticated=False)
+request("GET", f"{missing_url}/events", 404)
+for suffix in ["", "?queue=review", "?queue=unconfirmed&limit=1&before_id=1"]:
+    assert request("GET", events_url + suffix, 200) == []
+for query in ["queue=invalid", "before_id=0", "limit=101"]:
+    request("GET", f"{events_url}?{query}", 400)
 for method in ["GET", "POST"]:
     request(method, f"{events_url}/1/evidence", 401, authenticated=False)
     request(method, f"{events_url}/1/evidence", 404)

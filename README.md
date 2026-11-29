@@ -4,7 +4,9 @@ Izvod (Извод) is an open-source, self-hosted tool for turning source materi
 
 The backend collects material from RSS and web search, groups coverage of the same event, and assesses the evidence.
 Through the owner API, you can generate a draft with source links, edit and approve it, and publish it to Telegram.
-See [Publishing an approved draft](back/docs/development.md#publishing-an-approved-draft) for the API workflow.
+Use the [event list](back/docs/development.md#finding-events-for-review-and-delivery-reconciliation) to find pending
+drafts and unconfirmed sends. See [Publishing an approved draft](back/docs/development.md#publishing-an-approved-draft)
+for the publishing workflow.
 
 Each channel can [prepare its first drafts automatically](back/docs/development.md#automatic-event-preparation)
 as materials are grouped into events. You can also set a weekly publication schedule for each channel.

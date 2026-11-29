@@ -2,19 +2,44 @@ pub(super) mod delivery;
 pub(super) mod drafts;
 pub(super) mod evidence;
 
-use axum::extract::{Path, State};
+use std::num::NonZeroU8;
+
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
 use izvod_application::events::assignment::{self, Assignment, AssignmentStore, Decision};
+use izvod_application::events::listing::{EventQueue, EventReader, EventSummary};
 use izvod_application::events::{
     self, EventGrouping, EventStore, GroupingError, ReviewedGroups, SaveEvents, SavedEvent,
 };
 use serde::{Deserialize, Serialize};
 
-use super::internal_error;
+use super::{internal_error, page_parameters};
 use crate::http::model_settings::model_error;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ListQuery {
+    before_id: Option<i64>,
+    limit: Option<NonZeroU8>,
+    queue: Option<EventQueue>,
+}
+
+pub(super) async fn list(
+    State(database): State<Postgres>,
+    Path(channel): Path<i32>,
+    Query(query): Query<ListQuery>,
+) -> Result<Json<Vec<EventSummary>>, StatusCode> {
+    let (before_id, limit) = page_parameters(query.before_id, query.limit)?;
+    database
+        .list_events(channel, query.queue, before_id, limit)
+        .await
+        .map_err(internal_error)?
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
+}
 
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
@@ -117,4 +142,26 @@ pub(super) async fn classify(
             .await
             .map_err(grouping_error)?,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::Uri;
+
+    use super::*;
+
+    #[test]
+    fn event_filters_accept_a_queue_together_with_the_page_cursor() {
+        let uri = "/events?queue=unconfirmed&before_id=42&limit=1".parse::<Uri>().unwrap();
+        let Query(query) = Query::<ListQuery>::try_from_uri(&uri).unwrap();
+        assert_eq!(query.queue, Some(EventQueue::Unconfirmed));
+        assert_eq!(
+            page_parameters(query.before_id, query.limit).unwrap(),
+            (Some(42), NonZeroU8::MIN)
+        );
+        for invalid in ["queue=typo", "queue=review&queue=unconfirmed", "quue=review"] {
+            let uri = format!("/events?{invalid}").parse::<Uri>().unwrap();
+            assert!(Query::<ListQuery>::try_from_uri(&uri).is_err());
+        }
+    }
 }

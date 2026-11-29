@@ -227,7 +227,25 @@ A partial overlap with a saved event returns `409`. A missing material or one ou
 Invalid groups return `422`. An error leaves the entire batch unchanged.
 
 `GET /api/v1/channels/{id}/events/{event_id}` reads one saved event and its sorted material IDs.
-An unknown event or one in another channel returns `404`. Both endpoints require an owner session.
+An unknown event or one in another channel returns `404`. All event endpoints require an owner session.
+
+### Finding events for review and delivery reconciliation
+
+`GET /api/v1/channels/{id}/events` lists events by descending ID. Use `limit` (1–100, default 50) and
+`before_id` (exclusive) to page through the results. Keep the same filter and use the last event ID as the next
+cursor. An empty page returns `[]`, an unknown channel returns `404`, and an invalid query returns `400`.
+
+Omit `queue` to see all events, including events still awaiting preparation. Two filters support owner actions.
+
+- `?queue=review` lists events whose latest draft is pending and whose latest delivery is absent or `not_sent`.
+  A pending draft can also qualify for automatic publishing when the channel permits it.
+- `?queue=unconfirmed` lists events whose latest Telegram attempt is unconfirmed, including sends in progress.
+  Use the event's delivery endpoint to reconcile the outcome after the request finishes.
+
+Each item contains `id`, `title`, `material_count`, `draft`, and `delivery`. The title is the saved evidence claim
+when available, otherwise the title or URL of the material with the highest ID. The latest draft summary contains
+`version` and `review_status`. The latest delivery has the same fields as the event delivery endpoint, including the
+attempted revision. Either summary can be `null`. Status reflects the records at the time of each request.
 
 ### Adding a material to an event
 

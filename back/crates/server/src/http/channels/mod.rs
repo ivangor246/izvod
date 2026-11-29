@@ -9,6 +9,8 @@ mod rss;
 mod search;
 mod telegram;
 
+use std::num::NonZeroU8;
+
 use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
@@ -119,7 +121,7 @@ pub(super) fn router(
             "/api/v1/channels/{id}/materials/{material_id}/classify",
             post(events::classify).layer(Extension(models.clone())),
         )
-        .route("/api/v1/channels/{id}/events", post(events::save))
+        .route("/api/v1/channels/{id}/events", get(events::list).post(events::save))
         .route("/api/v1/channels/{id}/events/{event_id}", get(events::fetch))
         .route(
             "/api/v1/channels/{id}/events/{event_id}/draft",
@@ -221,6 +223,14 @@ async fn update(
         .map_err(|error| (internal_error(error), String::new()))?
         .ok_or((StatusCode::NOT_FOUND, String::new()))?;
     Ok(Json(channel.into()))
+}
+
+fn page_parameters(before_id: Option<i64>, limit: Option<NonZeroU8>) -> Result<(Option<i64>, NonZeroU8), StatusCode> {
+    let limit = limit.unwrap_or(NonZeroU8::new(50).unwrap());
+    if limit.get() > 100 || before_id.is_some_and(|id| id <= 0) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok((before_id, limit))
 }
 
 fn internal_error(error: anyhow::Error) -> StatusCode {

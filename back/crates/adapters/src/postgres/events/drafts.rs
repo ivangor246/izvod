@@ -143,14 +143,18 @@ impl DraftStore for Postgres {
         .fetch_optional(&self.pool)
         .await?;
         Ok(row.map(|(version, content, approved)| DraftVersion {
-            review_status: match approved {
-                None => ReviewStatus::Pending,
-                Some(true) => ReviewStatus::Approved,
-                Some(false) => ReviewStatus::Rejected,
-            },
+            review_status: review_status(approved),
             version,
             draft: content.0,
         }))
+    }
+}
+
+pub(super) fn review_status(approved: Option<bool>) -> ReviewStatus {
+    match approved {
+        None => ReviewStatus::Pending,
+        Some(true) => ReviewStatus::Approved,
+        Some(false) => ReviewStatus::Rejected,
     }
 }
 

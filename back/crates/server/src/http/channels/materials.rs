@@ -10,23 +10,13 @@ use izvod_application::materials::{MaterialReader, MaterialSummary};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::internal_error;
+use super::{internal_error, page_parameters};
 use crate::http::model_settings::model_error;
 
 #[derive(Deserialize)]
 pub(super) struct Page {
     before_id: Option<i64>,
     limit: Option<NonZeroU8>,
-}
-
-impl Page {
-    fn parameters(self) -> Result<(Option<i64>, NonZeroU8), StatusCode> {
-        let limit = self.limit.unwrap_or(NonZeroU8::new(50).unwrap());
-        if limit.get() > 100 || self.before_id.is_some_and(|id| id <= 0) {
-            return Err(StatusCode::BAD_REQUEST);
-        }
-        Ok((self.before_id, limit))
-    }
 }
 
 #[derive(Serialize)]
@@ -65,7 +55,7 @@ pub(super) async fn list(
     Path(channel_id): Path<i32>,
     Query(page): Query<Page>,
 ) -> Result<Json<Vec<SummaryResponse>>, StatusCode> {
-    let (before_id, limit) = page.parameters()?;
+    let (before_id, limit) = page_parameters(page.before_id, page.limit)?;
     let materials = database
         .list_materials(channel_id, before_id, limit)
         .await
@@ -129,7 +119,7 @@ mod tests {
     fn parameters(query: &str) -> Result<(Option<i64>, u8), StatusCode> {
         let uri = format!("/materials{query}").parse::<Uri>().unwrap();
         let Query(page) = Query::<Page>::try_from_uri(&uri).map_err(|error| error.status())?;
-        page.parameters().map(|(before_id, limit)| (before_id, limit.get()))
+        page_parameters(page.before_id, page.limit).map(|(before_id, limit)| (before_id, limit.get()))
     }
 
     #[test]
