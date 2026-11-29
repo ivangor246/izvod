@@ -247,6 +247,16 @@ events_url = f"{channel_url}/events"
 for method in ["GET", "POST"]:
     request(method, f"{events_url}/1/evidence", 401, authenticated=False)
     request(method, f"{events_url}/1/evidence", 404)
+delivery_url = f"{events_url}/1/delivery"
+resolution = {"attempt_id": 1, "outcome": "not_sent"}
+for method, payload in [("GET", None), ("POST", {"expected_version": 1}), ("PUT", resolution)]:
+    request(method, delivery_url, 401, payload, authenticated=False)
+request("GET", delivery_url, 404)
+request("POST", delivery_url, 404, {"expected_version": 1})
+request("POST", delivery_url, 422, {"expected_version": 0})
+request("PUT", delivery_url, 409, {"attempt_id": 1, "outcome": "not_sent"})
+request("PUT", delivery_url, 422, {"attempt_id": 1, "outcome": "sent", "message_id": 0})
+request("PUT", delivery_url, 422, {"attempt_id": 1})
 draft_url = f"{events_url}/1/draft"
 request("GET", draft_url, 401, authenticated=False)
 request("POST", draft_url, 401, {"expected_version": 0}, authenticated=False)
@@ -404,6 +414,13 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "DROP TABLE izvod.telegram_deliveries;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            'b2dd0e465ec5c7cc747cdcd73c71a11bf11051e88d24c36dfb39c512fe19412d0720eba47f04698eefbb9d2b26aa6ca7',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT NOT EXISTS (SELECT FROM izvod.telegram_deliveries)'
+
     database_query "ALTER TABLE izvod.channels DROP COLUMN telegram_destination;
         UPDATE public._izvod_migrations SET checksum = decode(
             'd79452108f97717f2b9fceddf7a9a7a6ddb35f857f0175a7f8c7084a31019a7492d001279eb1ffdef7671c1d255f2481',
@@ -419,7 +436,7 @@ expect_publication_settings_upgrade() {
     database_true "SELECT EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'izvod'
         AND table_name = 'event_drafts' AND column_name = 'owner_approved')"
 
-    database_query "DROP TABLE izvod.event_drafts;
+    database_query "DROP TABLE izvod.telegram_deliveries, izvod.event_drafts;
         UPDATE public._izvod_migrations SET checksum = decode(
             '8cad3f2bdd3a046474cb5dfb00edefe106b98c193f7aa8701e4d15c619ec2d7c1eaed92175a03fed5abb8c94cdf84e68',
             'hex') WHERE version = 1 AND success"
@@ -460,7 +477,7 @@ expect_publication_settings_upgrade() {
     database_true "SELECT to_regclass('izvod.pending_material_classifications') IS NOT NULL"
 
     database_query "ALTER TABLE izvod.materials DROP COLUMN event_id;
-        DROP TABLE izvod.event_drafts, izvod.events;
+        DROP TABLE izvod.telegram_deliveries, izvod.event_drafts, izvod.events;
         INSERT INTO izvod.materials (channel_id, article_url, url_digest)
         SELECT min(id), 'https://example.org/pre-events', sha256(convert_to('https://example.org/pre-events', 'UTF8'))
         FROM izvod.channels;

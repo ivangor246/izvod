@@ -106,8 +106,13 @@ weekday and time slots in the channel's time zone, with at most one post per slo
 ## Persistence
 
 PostgreSQL stores content, settings, owner sessions, and background jobs. Job leases allow interrupted work to resume.
-Record a successful send with the remote message ID. An ambiguous Telegram send requires owner resolution before
-another attempt because retrying could create a duplicate post.
+An owner publication reserves the approved revision and its linked chat under the channel lock. This commits the
+decision to publish that text to that destination. A partial unique index allows one sent or unconfirmed attempt
+per channel event. Before sending, the adapter checks that the current token belongs to the linked bot.
+
+The server locks only the attempt row during the Telegram send. This excludes manual resolution while the request
+is in flight. A matching receipt records the message ID. A definite refusal releases the event for another attempt.
+An interruption or ambiguous response leaves the durable reservation for the owner to reconcile with the channel.
 
 Integration credentials belong to the deployment and are shared across channels. The server encrypts each value
 with AES-256-GCM using a separate master key. The integration identifier is authenticated as associated data.

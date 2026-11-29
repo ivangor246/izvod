@@ -132,3 +132,21 @@ CREATE TABLE IF NOT EXISTS izvod.event_drafts (
 
 ALTER TABLE izvod.event_drafts
     ADD COLUMN IF NOT EXISTS owner_approved boolean;
+
+CREATE TABLE IF NOT EXISTS izvod.telegram_deliveries (
+    attempt_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    channel_id integer NOT NULL,
+    event_id bigint NOT NULL,
+    version bigint NOT NULL,
+    chat_id bigint NOT NULL CHECK (chat_id < 0),
+    bot_id bigint NOT NULL CHECK (bot_id > 0),
+    state text NOT NULL DEFAULT 'unconfirmed' CHECK (state IN ('unconfirmed', 'sent', 'not_sent')),
+    message_id bigint CHECK (message_id > 0),
+    CHECK ((state = 'sent') = (message_id IS NOT NULL)),
+    FOREIGN KEY (channel_id, event_id, version) REFERENCES izvod.event_drafts ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS active_telegram_delivery ON izvod.telegram_deliveries (channel_id, event_id)
+    WHERE state <> 'not_sent';
+
+CREATE INDEX IF NOT EXISTS telegram_delivery_history ON izvod.telegram_deliveries (channel_id, event_id, attempt_id);

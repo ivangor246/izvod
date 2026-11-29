@@ -50,7 +50,7 @@ pub(super) async fn unlink(
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn destination_error(error: DestinationError) -> (StatusCode, &'static str) {
+pub(super) fn destination_error(error: DestinationError) -> (StatusCode, &'static str) {
     match error {
         DestinationError::MissingChannel => (StatusCode::NOT_FOUND, "Channel not found"),
         DestinationError::Changed => (StatusCode::CONFLICT, "Reload the Telegram destination"),

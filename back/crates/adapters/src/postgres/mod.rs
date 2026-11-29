@@ -80,6 +80,9 @@ const INITIAL_SCHEMA_BEFORE_DRAFT_REVIEW: &str =
 const INITIAL_SCHEMA_BEFORE_TELEGRAM_DESTINATION: &str =
     "d79452108f97717f2b9fceddf7a9a7a6ddb35f857f0175a7f8c7084a31019a7492d001279eb1ffdef7671c1d255f2481";
 
+const INITIAL_SCHEMA_BEFORE_DELIVERIES: &str =
+    "b2dd0e465ec5c7cc747cdcd73c71a11bf11051e88d24c36dfb39c512fe19412d0720eba47f04698eefbb9d2b26aa6ca7";
+
 #[derive(Clone)]
 pub struct Postgres {
     pool: PgPool,
@@ -122,8 +125,8 @@ impl Postgres {
                     decode($7, 'hex'), decode($8, 'hex'), decode($9, 'hex'),
                     decode($10, 'hex'), decode($11, 'hex'), decode($12, 'hex'), decode($13, 'hex'),
                     decode($14, 'hex'), decode($15, 'hex'), decode($16, 'hex'), decode($17, 'hex'),
-                    decode($18, 'hex'), decode($19, 'hex'), decode($20, 'hex'), decode($21, 'hex')))
-                OR (version = 2 AND checksum = decode($22, 'hex'))
+                    decode($18, 'hex'), decode($19, 'hex'), decode($20, 'hex'), decode($21, 'hex'), decode($22, 'hex')))
+                OR (version = 2 AND checksum = decode($23, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -147,6 +150,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_DRAFTS)
         .bind(INITIAL_SCHEMA_BEFORE_DRAFT_REVIEW)
         .bind(INITIAL_SCHEMA_BEFORE_TELEGRAM_DESTINATION)
+        .bind(INITIAL_SCHEMA_BEFORE_DELIVERIES)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

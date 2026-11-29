@@ -346,6 +346,30 @@ PUT returns `503` for a missing token or master key, `422` for a rejected token,
 rights, and `502` for a Telegram service failure. A failed check preserves the previous link. If the saved destination
 changes during verification, PUT returns `409`.
 
+### Publishing an approved draft
+
+An owner can publish with `POST /api/v1/channels/{id}/events/{event_id}/delivery` and `{"expected_version":3}`.
+The latest revision must be approved and its evidence and format must still be current. The channel must be linked.
+Izvod sends the stored plain text, including its citations, in one message using
+[sendMessage](https://core.telegram.org/bots/api#sendmessage).
+
+A successful response includes the attempt ID, revision, bot, chat, and Telegram message ID.
+Repeating POST for the published revision returns the same receipt. Another revision of that event returns `409`.
+GET on the same URL reads the most recent attempt. It returns `404` before the first attempt.
+
+| State | Owner action |
+| --- | --- |
+| `sent` | Use `chat_id` and `message_id` to locate the post. |
+| `not_sent` | Correct the reported problem and repeat POST. |
+| `unconfirmed` | Wait for the request to finish, then inspect the recorded chat for the post. |
+
+For an unconfirmed attempt, submit the result of the inspection with PUT on the same URL.
+Use `{"attempt_id":7,"outcome":"sent","message_id":52}` if the post exists.
+Use `{"attempt_id":7,"outcome":"not_sent"}` only after confirming its absence. This permits a new POST.
+PUT returns `409` if the attempt is sending, already resolved, or belongs to another event.
+Telegram can accept a message for delayed delivery and initially return message ID zero. Keep the attempt
+unconfirmed while delivery is still possible. [Telegram Message](https://core.telegram.org/bots/api#message).
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

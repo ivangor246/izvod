@@ -73,7 +73,7 @@ pub(super) fn router(
             get(telegram::fetch)
                 .put(telegram::link)
                 .delete(telegram::unlink)
-                .layer(Extension(bot)),
+                .layer(Extension(bot.clone())),
         )
         .merge(
             Router::new()
@@ -120,6 +120,13 @@ pub(super) fn router(
                 .put(events::drafts::edit)
                 .post(events::drafts::generate)
                 .layer(Extension(models.clone())),
+        )
+        .route(
+            "/api/v1/channels/{id}/events/{event_id}/delivery",
+            get(events::delivery::fetch)
+                .post(events::delivery::publish)
+                .put(events::delivery::resolve)
+                .layer(Extension(bot)),
         )
         .route(
             "/api/v1/channels/{id}/events/{event_id}/draft/review",

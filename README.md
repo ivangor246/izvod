@@ -2,11 +2,12 @@
 
 Izvod (Извод) is an open-source, self-hosted tool for turning source material into Telegram posts with AI.
 
-The first release will collect material from RSS and web search, group coverage of the same event, and assess the
-available evidence. It will draft posts with source links and let the owner review them or enable scheduled publishing
-for each channel. The web dashboard will support English and Russian, with light and dark themes.
+The backend collects material from RSS and web search, groups coverage of the same event, and assesses the evidence.
+Through the owner API, you can generate a draft with source links, edit and approve it, and publish it to Telegram.
+See [Publishing an approved draft](back/docs/development.md#publishing-an-approved-draft) for the API workflow.
 
-The HTTP server and PostgreSQL setup are ready. See [Architecture](docs/architecture.md) for the first release design.
+Scheduled publishing and an English and Russian web dashboard with light and dark themes are planned for the first
+release. See [Architecture](docs/architecture.md) for the design.
 
 ## Run locally
 

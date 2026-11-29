@@ -1,4 +1,7 @@
 mod assignment;
+mod delivery;
+#[cfg(test)]
+mod draft_fixture;
 mod drafts;
 mod evidence;
 mod scheduled;

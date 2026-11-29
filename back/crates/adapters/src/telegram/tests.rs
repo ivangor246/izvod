@@ -3,10 +3,7 @@ use tokio::net::TcpListener;
 
 use super::*;
 
-async fn verify_fixture(
-    reference: ChatReference,
-    replies: Vec<(&'static str, Value, u16, Value)>,
-) -> Result<TelegramDestination, DestinationError> {
+async fn serve(replies: Vec<(&'static str, Value, u16, Value)>) -> (Url, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = Url::parse(&format!("http://{}/bot123:fixture", listener.local_addr().unwrap())).unwrap();
     let server = tokio::spawn(async move {
@@ -30,10 +27,21 @@ async fn verify_fixture(
             let mut data = vec![0; length.unwrap()];
             reader.read_exact(&mut data).await.unwrap();
             assert_eq!(serde_json::from_slice::<Value>(&data).unwrap(), expected);
+            if status == 0 {
+                continue; // Drop the connection after receiving the complete request.
+            }
             let response = format!("HTTP/1.1 {status} Fixture\r\nConnection: close\r\n\r\n{reply}");
             socket.write_all(response.as_bytes()).await.unwrap();
         }
     });
+    (base, server)
+}
+
+async fn verify_fixture(
+    reference: ChatReference,
+    replies: Vec<(&'static str, Value, u16, Value)>,
+) -> Result<TelegramDestination, DestinationError> {
+    let (base, server) = serve(replies).await;
     let result = Telegram::new(None).unwrap().verify_at(&base, &reference).await;
     tokio::time::timeout(Duration::from_secs(3), server)
         .await
@@ -106,4 +114,55 @@ async fn rejects_groups_and_separates_invalid_tokens_from_upstream_failures() {
             (401, Err(DestinationError::InvalidCredential)) | (429 | 500, Err(DestinationError::Provider))
         ));
     }
+}
+
+#[tokio::test]
+async fn sends_the_approved_plain_text_and_requires_a_matching_receipt() {
+    let text = "Launch <confirmed>\n\nhttps://example.org/source?a=1&b=2";
+    let sent = |chat, id| json!({"ok":true,"result":{"message_id":id,"chat":{"id":chat}}});
+    for (status, reply, expected) in [
+        (200, sent(-42, 9), "sent"),
+        (403, json!({"ok":false,"error_code":403}), "rejected"),
+        (403, json!({"ok":false}), "unconfirmed"),
+        (500, json!({"ok":false,"error_code":500}), "unconfirmed"),
+        (200, sent(-41, 9), "unconfirmed"),
+        (200, sent(-42, 0), "unconfirmed"),
+        (0, Value::Null, "unconfirmed"),
+    ] {
+        let (base, server) = serve(vec![
+            (
+                "getMe",
+                json!({}),
+                200,
+                json!({"ok":true,"result":{"id":123,"is_bot":true}}),
+            ),
+            ("sendMessage", json!({"chat_id":-42,"text":text}), status, reply),
+        ])
+        .await;
+        let bot = Telegram::new(None).unwrap().prepare_at(base, 123).await.unwrap();
+        let actual = match bot.send(-42, text).await {
+            Ok(9) => "sent",
+            Err(SendError::Rejected) => "rejected",
+            Err(SendError::Unconfirmed) => "unconfirmed",
+            other => panic!("Unexpected receipt: {other:?}"),
+        };
+        assert_eq!(actual, expected);
+        server.await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn replacing_the_bot_requires_linking_again() {
+    let (base, server) = serve(vec![(
+        "getMe",
+        json!({}),
+        200,
+        json!({"ok":true,"result":{"id":124,"is_bot":true}}),
+    )])
+    .await;
+    assert!(matches!(
+        Telegram::new(None).unwrap().prepare_at(base, 123).await,
+        Err(PreparationError::DifferentBot)
+    ));
+    server.await.unwrap();
 }

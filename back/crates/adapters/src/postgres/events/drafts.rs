@@ -7,7 +7,7 @@ use sqlx::types::Json;
 use super::evidence::read_evidence;
 use super::{Postgres, lock_channel};
 
-async fn settings(connection: &mut PgConnection, channel: i32, event: i64) -> Result<Option<DraftSettings>> {
+pub(super) async fn settings(connection: &mut PgConnection, channel: i32, event: i64) -> Result<Option<DraftSettings>> {
     let row = sqlx::query_as::<_, (String, String, i32, i64)>(
         "SELECT c.post_language, c.post_style, c.post_max_characters,
                 COALESCE((SELECT max(version) FROM izvod.event_drafts WHERE channel_id = $1 AND event_id = $2), 0)
@@ -26,7 +26,7 @@ async fn settings(connection: &mut PgConnection, channel: i32, event: i64) -> Re
     .transpose()
 }
 
-async fn inputs_current(
+pub(super) async fn inputs_current(
     connection: &mut PgConnection,
     channel: i32,
     event: i64,
@@ -146,10 +146,10 @@ impl DraftStore for Postgres {
 
 #[cfg(test)]
 mod tests {
+    use super::super::draft_fixture::{LAUNCH_URL, draft_fixture};
     use izvod_application::channels::ChannelStore;
     use izvod_application::events::drafts::{DraftError, edit};
-    use izvod_application::events::evidence::{CitedFinding, EvidenceReport, EvidenceStore, Finding, SourceRole};
-    use izvod_domain::channels::ChannelSettings;
+    use izvod_application::events::evidence::EvidenceStore;
     use jiff::Timestamp;
 
     use super::*;
@@ -158,51 +158,7 @@ mod tests {
     #[ignore = "uses the isolated PostgreSQL database from make test-integration"]
     async fn revisions_are_scoped_and_recheck_inputs_after_generation() -> Result<()> {
         let db = Postgres::connect().await?;
-        let channel = db.insert_channel(ChannelSettings::new("News", "Space")?).await?.id;
-        let event = super::super::create_event(&mut *db.pool.acquire().await?, channel).await?;
-        let url = "https://example.org/launch";
-        let material_id = sqlx::query_scalar(
-            "INSERT INTO izvod.materials (channel_id, event_id, article_url, url_digest)
-             VALUES ($1, $2, $3, sha256(convert_to($3, 'UTF8'))) RETURNING id",
-        )
-        .bind(channel)
-        .bind(event)
-        .bind(url)
-        .fetch_one(&db.pool)
-        .await?;
-        let mut report = EvidenceReport {
-            claim: "Launch".into(),
-            reason: "Flight log".into(),
-            score: None,
-            sources: vec![CitedFinding {
-                finding: Finding {
-                    material_id,
-                    role: SourceRole::Primary,
-                    origin_id: Some(material_id),
-                },
-                article_url: url.into(),
-            }],
-            provider: "ollama".into(),
-            model: "fixture".into(),
-            checked_at: Timestamp::UNIX_EPOCH,
-        };
-        let evidence = db.save_evidence(channel, event, 1, &report).await?.unwrap();
-        let format = db.draft_settings(channel, event).await?.unwrap().format;
-        let mut version = DraftVersion {
-            review_status: ReviewStatus::Pending,
-            version: 1,
-            draft: Draft {
-                text: format!("Launch\n\n{url}"),
-                language: format.language().into(),
-                style: format.style().into(),
-                max_characters: format.max_characters(),
-                evidence,
-                provider: "ollama".into(),
-                model: "fixture".into(),
-                generated_at: Timestamp::UNIX_EPOCH,
-                edited_at: None,
-            },
-        };
+        let (channel, event, mut version) = draft_fixture(&db).await?;
         let (a, b) = tokio::try_join!(
             db.append_draft(channel, event, &version),
             db.append_draft(channel, event, &version)
@@ -213,6 +169,7 @@ mod tests {
             ReviewOutcome::Recorded
         ));
         version.version = 2;
+        let mut report = db.saved_evidence(channel, event).await?.unwrap().report;
         report.reason = "Updated flight log".into();
         let refreshed = db.save_evidence(channel, event, 1, &report).await?.unwrap();
         assert!(!db.append_draft(channel, event, &version).await?);
@@ -247,7 +204,7 @@ mod tests {
         let unchanged = edit(&db, channel, event, 2, &version.draft.text).await.unwrap();
         assert_eq!(unchanged.version, 2);
         assert_eq!(unchanged.review_status, ReviewStatus::Rejected);
-        let text = format!("Edited launch report\n\n{url}");
+        let text = format!("Edited launch report\n\n{LAUNCH_URL}");
         let edited = edit(&db, channel, event, 2, &text).await.unwrap();
         assert_eq!(edited.version, 3);
         assert_eq!(edited.review_status, ReviewStatus::Pending);
