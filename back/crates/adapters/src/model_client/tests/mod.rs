@@ -1,3 +1,5 @@
+mod first_draft;
+
 use izvod_application::assessment::{AssessmentInput, MaterialAssessor, Rating};
 use izvod_application::events::{EventGrouper, EventMaterial};
 use jiff::Timestamp;
@@ -46,7 +48,8 @@ fn yandex_uses_the_model_folder_and_its_own_endpoint() -> Result<()> {
     Ok(())
 }
 
-async fn ollama_fixture(reply: &'static str) -> Result<(ModelClient, JoinHandle<Value>)> {
+async fn ollama_fixture(reply: impl Into<String>) -> Result<(ModelClient, JoinHandle<Value>)> {
+    let reply = reply.into();
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}/prefix", listener.local_addr()?);
     let fixture = tokio::spawn(async move {

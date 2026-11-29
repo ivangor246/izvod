@@ -8,7 +8,8 @@ the pinned toolchain. The first Rust command can download the toolchain and comp
 Use real PostgreSQL for persistence integration tests and controlled HTTP fixtures for external providers.
 Run `make test-integration` with Rust, Docker, `curl`, and Python 3 installed. It checks host access, the owner and
 channel APIs, concurrent RSS collection, recovery after a database outage, graceful shutdown during startup, and
-upgrades from an earlier database schema and role. It removes its test stacks on exit.
+upgrades from an earlier database schema and role. It also exercises the [first draft](first-draft.md) workflow
+against PostgreSQL with fixture article content and model replies. It removes its test stacks on exit.
 
 On pushes to `main`, [backend CI](../../.github/workflows/backend.yml) checks line length and runs `make check`,
 `make build`, and `make test-integration`.

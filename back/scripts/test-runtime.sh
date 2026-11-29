@@ -768,6 +768,7 @@ db_address=$(compose port db 5432)
     cargo test --locked -p izvod-server assesses_pending_materials -- --ignored
     cargo test --locked -p izvod-server classifies_eligible_materials -- --ignored
     cargo test --locked -p izvod-server prepares_first_event_drafts_in_the_background -- --ignored
+    cargo test --locked -p izvod-adapters --lib reviews_first_draft_from_an_article_link -- --ignored
 )
 expect_clean_stop_during_migration
 

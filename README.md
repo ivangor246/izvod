@@ -23,6 +23,9 @@ With Docker Compose and Make installed, copy `.env.example` to `.env` and set `P
 Run `make up`, then open `http://localhost:3000/ready` to check the database connection.
 Use `make logs` to see recent logs and `make down` to stop the stack while keeping its data.
 
+Follow [Review your first draft](back/docs/first-draft.md) to sign in, import an article, check its evidence,
+and approve a post with source links using a local Ollama model.
+
 ## Development
 
 Install Rust through `rustup` and use `make help` to list the available commands. See
