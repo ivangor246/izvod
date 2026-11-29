@@ -160,3 +160,29 @@ async fn groups_a_batch_in_one_request_with_bounded_article_text() -> Result<()>
     assert!(articles[1]["excerpt"].is_null());
     Ok(())
 }
+
+#[tokio::test]
+async fn checks_event_evidence_using_saved_urls_and_visible_text() -> Result<()> {
+    use izvod_application::events::evidence::{Article, EvidenceChecker, SourceRole};
+    let reply = r#"{"claim":"Launch","reason":"Flight log","score":90,
+        "findings":[{"material_id":9,"origin_id":9,"role":"primary"}]}"#;
+    let (client, fixture) = ollama_fixture(reply).await?;
+    let article = Article {
+        id: 9,
+        title: None,
+        body: Some("<article>Flight log</article><footer>Navigation</footer>".into()),
+        published_at: None,
+        article_url: "https://example.org/flight".into(),
+    };
+    let checked = client
+        .check(&ModelSelection::parse("ollama", "fixture:local")?, vec![article])
+        .await
+        .unwrap();
+    assert_eq!(checked.findings[0].role, SourceRole::Primary);
+    let request = fixture.await?;
+    let data: Value = serde_json::from_str(request["messages"][1]["content"].as_str().unwrap())?;
+    assert_eq!(data["articles"][0]["material_id"], 9);
+    assert_eq!(data["articles"][0]["article_url"], "https://example.org/flight");
+    assert_eq!(data["articles"][0]["excerpt"], "Flight log");
+    Ok(())
+}

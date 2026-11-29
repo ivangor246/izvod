@@ -232,6 +232,9 @@ for invalid in [{}, {"material_ids": [1]}, {"material_ids": [2, 2]}, {"material_
     request("POST", preview_url, 422, invalid)
 
 events_url = f"{channel_url}/events"
+for method in ["GET", "POST"]:
+    request(method, f"{events_url}/1/evidence", 401, authenticated=False)
+    request(method, f"{events_url}/1/evidence", 404)
 attach_url = f"{events_url}/1/materials/1"
 classify_url = f"{channel_url}/materials/1/classify"
 request("PUT", attach_url, 401, authenticated=False)
@@ -364,6 +367,14 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.events DROP COLUMN evidence;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            'd31cdcdd0bf4f8922d444d39b2dbc0835b237e81f81dfae360d3d143ea8e1a67df63ea4d5dc4782f189ee6f8ebd6cdb5',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true "SELECT EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'izvod'
+        AND table_name = 'events' AND column_name = 'evidence')"
+
     database_query "ALTER TABLE izvod.channels DROP COLUMN auto_classify;
         ALTER TABLE izvod.materials DROP COLUMN classification_available_at, DROP COLUMN classification_review_required;
         UPDATE public._izvod_migrations SET checksum = decode(

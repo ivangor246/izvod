@@ -1,4 +1,5 @@
 mod assignment;
+mod evidence;
 mod scheduled;
 
 pub use scheduled::ClassificationLease;

@@ -112,3 +112,6 @@ CREATE INDEX IF NOT EXISTS materials_by_event ON izvod.materials (channel_id, ev
 
 CREATE INDEX IF NOT EXISTS pending_material_classifications ON izvod.materials (channel_id, id)
     WHERE event_id IS NULL AND assessment IS NOT NULL AND NOT classification_review_required;
+
+ALTER TABLE izvod.events
+    ADD COLUMN IF NOT EXISTS evidence jsonb CHECK (jsonb_typeof(evidence) = 'object');

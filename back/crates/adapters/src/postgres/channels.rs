@@ -62,16 +62,7 @@ impl ChannelStore for Postgres {
         .fetch_optional(&self.pool)
         .await
         .context("Could not load evidence policy")?;
-        row.map(|(mode, score)| match (mode.as_str(), score) {
-            ("primary_or_corroborated", None) => Ok(EvidencePolicy::PrimaryOrCorroborated),
-            ("two_independent_sources", None) => Ok(EvidencePolicy::TwoIndependentSources),
-            ("minimum_score", Some(value)) => {
-                let score = u8::try_from(value).ok().and_then(EvidenceScore::from_percent);
-                score.map(EvidencePolicy::MinimumScore).context("Invalid stored evidence score")
-            }
-            _ => bail!("Invalid stored evidence policy"),
-        })
-        .transpose()
+        row.map(decode_policy).transpose()
     }
 
     async fn update_evidence_policy(&self, id: i32, policy: EvidencePolicy) -> Result<Option<EvidencePolicy>> {
@@ -80,15 +71,14 @@ impl ChannelStore for Postgres {
             EvidencePolicy::TwoIndependentSources => ("two_independent_sources", None),
             EvidencePolicy::MinimumScore(score) => ("minimum_score", Some(i16::from(score.percent()))),
         };
-        let result = sqlx::query(
-            "UPDATE izvod.channels SET evidence_mode = $2, minimum_evidence_score = $3 WHERE id = $1",
-        )
-        .bind(id)
-        .bind(mode)
-        .bind(score)
-        .execute(&self.pool)
-        .await
-        .context("Could not update evidence policy")?;
+        let result =
+            sqlx::query("UPDATE izvod.channels SET evidence_mode = $2, minimum_evidence_score = $3 WHERE id = $1")
+                .bind(id)
+                .bind(mode)
+                .bind(score)
+                .execute(&self.pool)
+                .await
+                .context("Could not update evidence policy")?;
         Ok((result.rows_affected() == 1).then_some(policy))
     }
 
@@ -174,4 +164,18 @@ impl ChannelStore for Postgres {
 fn decode_channel((id, name, topic): ChannelRow) -> Result<Channel> {
     let settings = ChannelSettings::new(&name, &topic).context("Invalid stored channel settings")?;
     Ok(Channel { id, settings })
+}
+
+pub(super) fn decode_policy((mode, score): (String, Option<i16>)) -> Result<EvidencePolicy> {
+    match (mode.as_str(), score) {
+        ("primary_or_corroborated", None) => Ok(EvidencePolicy::PrimaryOrCorroborated),
+        ("two_independent_sources", None) => Ok(EvidencePolicy::TwoIndependentSources),
+        ("minimum_score", Some(value)) => {
+            let score = u8::try_from(value).ok().and_then(EvidenceScore::from_percent);
+            score
+                .map(EvidencePolicy::MinimumScore)
+                .context("Invalid stored evidence score")
+        }
+        _ => bail!("Invalid stored evidence policy"),
+    }
 }

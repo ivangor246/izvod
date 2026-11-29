@@ -257,6 +257,28 @@ Disabling grouping prevents the worker from saving an in-flight result while the
 Multiple matches set `classification_review_required` in the material list and detail. The worker skips the material
 until the owner assigns it or saves a new assessment. The owner can also retry the manual classification endpoint.
 
+### Event evidence
+
+An owner can send an empty `POST /api/v1/channels/{id}/events/{event_id}/evidence` to check and save the event's
+central claim against its collected sources. One model request includes the eight highest material IDs (or all
+members of a smaller event), their article URLs, publication dates, up to 1 KiB per title and 4 KiB of text per
+article. The model works from these excerpts. The check makes no additional web searches.
+
+The response contains `report`, `total_materials`, and `policy_accepted`. The report includes `claim`, `reason`,
+nullable confidence `score` (0–100), `provider`, `model`, `checked_at`, and `sources`. Each source includes its
+`material_id`, saved `article_url`, `role` (primary, supporting, contradicting, or inconclusive), and nullable
+`origin_id`. Supporting reports attributed to the same original reporting share one representative material ID.
+Unknown origins do not count toward independent corroboration.
+
+`GET` on the same path returns the last saved report and evaluates the current channel policy without a model call.
+Any material contradiction or incomplete coverage sets `policy_accepted` to false. Compare the number of sources
+with `total_materials` to see whether the report covers the whole event. Larger events require owner review.
+
+Both requests return `404` for an unknown event or one outside the channel. GET also returns `404` before the first
+successful check. A membership change during inference returns `409`, and an invalid provider response returns `502`.
+A failed refresh preserves the previous report. Concurrent successful checks for the same membership keep the last
+saved report. Model configuration errors use the model probe's status codes.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

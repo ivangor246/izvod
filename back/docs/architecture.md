@@ -80,6 +80,11 @@ a minimum score from the model. A configured authoritative source can satisfy th
 contradictions always require owner review. Store supporting sources and assessment reasons with each draft. Take
 citation links from the collected evidence.
 
+An event evidence check compares a central claim against collected articles. The model classifies each excerpt
+and identifies shared reporting origins. The application validates the material IDs, supplies the stored citation URLs,
+and evaluates the channel policy. It retains the report when the event grows. Only full membership coverage can
+satisfy the policy. The model cannot designate a source as authoritative for the channel.
+
 Corroboration requires two known, distinct reporting origins. Syndicated copies share the original report's origin.
 Score thresholds use whole percentages from 0 to 100, inclusive. Meeting a score threshold requires a model score
 and at least one supporting source.
