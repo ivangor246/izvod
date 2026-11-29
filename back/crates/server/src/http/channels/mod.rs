@@ -1,5 +1,6 @@
 mod assessment_settings;
 mod collection_schedule;
+mod events;
 mod evidence;
 mod materials;
 mod publication;
@@ -84,6 +85,10 @@ pub(super) fn router(
         .route(
             "/api/v1/channels/{id}/assessment-settings",
             get(assessment_settings::fetch).put(assessment_settings::update),
+        )
+        .route(
+            "/api/v1/channels/{id}/events/preview",
+            post(events::preview).layer(Extension(models.clone())),
         )
         .route("/api/v1/channels/{id}/materials", get(materials::list))
         .route("/api/v1/channels/{id}/materials/{material_id}", get(materials::fetch))

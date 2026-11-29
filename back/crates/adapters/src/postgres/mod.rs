@@ -1,6 +1,7 @@
 mod assessments;
 mod channels;
 mod credentials;
+mod events;
 mod materials;
 mod model_settings;
 mod owner_sessions;

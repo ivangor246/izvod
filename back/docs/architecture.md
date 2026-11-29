@@ -40,6 +40,10 @@ The model call runs outside the database transaction. A background result can on
 under its original, unexpired lease. A manual result saved during that call takes precedence.
 The evidence policy separately evaluates corroboration and contradictions before publication.
 
+Event grouping compares what happened, to whom, where, and when. The owner can preview groups for a batch of
+reports within one channel. Reports about separate occurrences can share a subject. The model is asked to keep
+uncertain matches separate. The application checks that every selected material appears exactly once.
+
 Within a channel, RSS collection identifies a material by its exact normalized article URL, including query and
 fragment. It keeps the first collected version and records each contributing feed URL. Removing a subscription
 preserves these records. Collecting the same URL in another channel creates a separate material.

@@ -3,6 +3,7 @@
 pub mod assessment;
 pub mod channels;
 pub mod credentials;
+pub mod events;
 pub mod materials;
 pub mod model_settings;
 pub mod owner_sessions;

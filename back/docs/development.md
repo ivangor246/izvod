@@ -195,6 +195,20 @@ Each server processes one material at a time, starting with the lowest eligible 
 can retry after 15 minutes. An interrupted worker's lease expires after two minutes. Disabling the setting stops
 new claims and lets an in-progress assessment finish. Manual requests remain available.
 
+### Event grouping preview
+
+An owner can call `POST /api/v1/channels/{id}/events/preview` with `{"material_ids":[11,23,37]}`.
+Select 2–8 distinct positive material IDs from that channel. Materials can be assessed or unassessed.
+Each preview sends one request to the selected model with the IDs, publication dates when known, up to 1 KiB
+of each title and up to 4 KiB of each article's text. A cloud request can consume provider quota.
+
+A response such as `{"groups":[[11,23],[37]]}` places each selected material in exactly one group.
+The model is instructed to keep a report separate when the evidence for a match is insufficient.
+Members are sorted by ID and groups by their lowest ID. The preview is returned directly without saving groups.
+
+An invalid selection returns `422`. A missing material or one outside the channel returns `404`.
+Provider and configuration errors use the model probe's status codes. An invalid partition returns `502`.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

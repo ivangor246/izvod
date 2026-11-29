@@ -3,8 +3,6 @@ use std::sync::LazyLock;
 
 use scraper::{Html, Selector};
 
-const BODY_LIMIT: usize = 16 * 1024;
-
 static SKIP: LazyLock<Selector> = LazyLock::new(|| {
     Selector::parse("head,script,style,template,noscript,nav,footer,svg,[hidden],[aria-hidden=true]").unwrap()
 });
@@ -15,13 +13,13 @@ pub(super) fn clip(text: &str, bytes: usize) -> &str {
     &text[..text.floor_char_boundary(bytes.min(text.len()))]
 }
 
-pub(super) fn article_text(body: &str) -> Cow<'_, str> {
+pub(super) fn article_text(body: &str, limit: usize) -> Cow<'_, str> {
     let has_tag = body
         .as_bytes()
         .windows(2)
         .any(|pair| pair[0] == b'<' && (pair[1].is_ascii_alphabetic() || matches!(pair[1], b'!' | b'/')));
     if !has_tag || !body.contains('>') {
-        return clip(body, BODY_LIMIT).into();
+        return clip(body, limit).into();
     }
     let mut document = Html::parse_document(body);
     let skipped: Vec<_> = document.select(&SKIP).map(|element| element.id()).collect();
@@ -41,7 +39,7 @@ pub(super) fn article_text(body: &str) -> Cow<'_, str> {
         if !excerpt.is_empty() {
             excerpt.push(' ');
         }
-        let remaining = BODY_LIMIT - excerpt.len();
+        let remaining = limit - excerpt.len();
         excerpt.push_str(clip(part, remaining));
         if part.len() >= remaining {
             break;
@@ -54,6 +52,8 @@ pub(super) fn article_text(body: &str) -> Cow<'_, str> {
 mod tests {
     use super::*;
 
+    const BODY_LIMIT: usize = 16 * 1024;
+
     #[test]
     fn reads_article_text_after_large_scripts_and_skips_hidden_markup() {
         let html = format!(
@@ -61,12 +61,12 @@ mod tests {
             <article><p>First &amp; second</p><div hidden>Skip</div><p>Last</p></article></body>",
             "x".repeat(BODY_LIMIT)
         );
-        assert_eq!(article_text(&html), "First & second Last");
+        assert_eq!(article_text(&html, BODY_LIMIT), "First & second Last");
     }
 
     #[test]
     fn clips_without_splitting_utf8_and_keeps_plain_text() {
         assert_eq!(clip("今朝", 4), "今");
-        assert_eq!(article_text("1 < 2\n3 > 2"), "1 < 2\n3 > 2");
+        assert_eq!(article_text("1 < 2\n3 > 2", BODY_LIMIT), "1 < 2\n3 > 2");
     }
 }

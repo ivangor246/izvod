@@ -1,4 +1,6 @@
 mod assessment;
+mod events;
+mod excerpt;
 
 use std::sync::Arc;
 use std::time::Duration;

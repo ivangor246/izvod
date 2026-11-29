@@ -172,6 +172,7 @@ impl MaterialStore for Postgres {
 mod tests {
     use izvod_application::assessment::AssessmentStore;
     use izvod_application::channels::ChannelStore;
+    use izvod_application::events::EventMaterialReader;
     use izvod_application::rss::{AddSourceResult, RssSourceStore};
     use izvod_application::search::collection::{ArticleReader, collect};
     use izvod_domain::channels::ChannelSettings;
@@ -251,6 +252,11 @@ mod tests {
         assert_eq!(input.body, material.body);
         assert_eq!(input.published_at, material.published_at);
         assert!(db.assessment_input(other, id).await?.is_none());
+        let other_page = db.list_materials(other, None, limit).await?.unwrap();
+        let selected = db.event_materials(channel, &[id, other_page[0].id]).await?;
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].id, id);
+        assert_eq!(selected[0].published_at, material.published_at);
 
         let xml = br#"<rss version="2.0"><channel>
             <item><link>https://news.example/later</link><description>New report</description></item>

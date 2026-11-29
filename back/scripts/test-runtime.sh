@@ -222,6 +222,13 @@ assert request("GET", assessment_settings, 200) == enabled
 assert request("GET", f"{channels_url}/{second['id']}/assessment-settings", 200) == disabled
 assert request("PUT", assessment_settings, 200, disabled) == disabled
 
+preview_url = f"{channel_url}/events/preview"
+selection = {"material_ids": [1, 2]}
+request("POST", preview_url, 401, selection, authenticated=False)
+request("POST", preview_url, 404, selection)
+for invalid in [{}, {"material_ids": [1]}, {"material_ids": [2, 2]}, {"material_ids": [0, 2]}, [[1, 2]]]:
+    request("POST", preview_url, 422, invalid)
+
 materials_url = f"{channel_url}/materials"
 request("GET", materials_url, 401, authenticated=False)
 request("GET", f"{materials_url}/1", 401, authenticated=False)
