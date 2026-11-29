@@ -14,6 +14,8 @@ reload the list to check the result. An expired session returns the owner to sig
 
 Opening publication settings loads the selected channel's current values. Saving sends the post format and includes
 `auto_publish` only if the owner changed that choice. After an unconfirmed write, the editor can reload the settings.
+The schedule editor reads and replaces the weekly times and their time zone in a separate request. The server
+validates time zone names against PostgreSQL.
 
 ## Development
 

@@ -11,6 +11,16 @@ export interface PublicationSettings {
   auto_publish: boolean
 }
 
+export interface WeeklySlot {
+  weekday: number
+  time: string
+}
+
+export interface PublicationSchedule {
+  time_zone: string
+  slots: WeeklySlot[]
+}
+
 type PublicationUpdate = Omit<PublicationSettings, 'auto_publish'> & { auto_publish?: boolean }
 
 export class ApiError extends Error {
@@ -40,20 +50,34 @@ export async function saveChannel(settings: Pick<Channel, 'name' | 'topic'>, id?
   return response.json()
 }
 
-export async function publicationSettings(id: number, signal: AbortSignal): Promise<PublicationSettings> {
-  const response = await request(`channels/${id}/publication-settings`, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-  })
+async function loadSettings<T>(path: string, signal: AbortSignal): Promise<T> {
+  const response = await request(path, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) })
   return response.json()
 }
 
-export function savePublicationSettings(id: number, settings: PublicationUpdate) {
-  return request(`channels/${id}/publication-settings`, {
+function putSettings(path: string, settings: object) {
+  return request(path, {
     signal: AbortSignal.timeout(15_000),
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings),
   })
+}
+
+export function publicationSettings(id: number, signal: AbortSignal) {
+  return loadSettings<PublicationSettings>(`channels/${id}/publication-settings`, signal)
+}
+
+export function savePublicationSettings(id: number, settings: PublicationUpdate) {
+  return putSettings(`channels/${id}/publication-settings`, settings)
+}
+
+export function publicationSchedule(id: number, signal: AbortSignal) {
+  return loadSettings<PublicationSchedule>(`channels/${id}/publication-schedule`, signal)
+}
+
+export function savePublicationSchedule(id: number, schedule: PublicationSchedule) {
+  return putSettings(`channels/${id}/publication-schedule`, schedule)
 }
 
 export function signIn(password: string) {
