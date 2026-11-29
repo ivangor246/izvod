@@ -15,7 +15,7 @@ The default mode requires owner approval.
 Enable automatic publishing to include drafts that meet the channel's evidence policy.
 See [Scheduled Telegram publication](back/docs/development.md#scheduled-telegram-publication).
 
-The web dashboard lets the owner sign in and view channel names and topics in English or Russian.
+The web dashboard lets the owner sign in, create channels, and edit their names and topics in English or Russian.
 
 ## Run locally
 

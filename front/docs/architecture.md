@@ -8,6 +8,10 @@ Opening the workspace requests the channel list. A `401` opens the sign-in form.
 signing out revokes the session on the server. Display preferences are saved in local storage. The initial language
 follows the browser (Russian or English). The initial theme follows the system. Both can be changed in the header.
 
+The channel list opens the same editor for creation and updates. A successful save updates the list with the
+channel returned by the API. A rejected save keeps the form open. If a write cannot be confirmed, the owner can
+reload the list to check the result. An expired session returns the owner to sign-in.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

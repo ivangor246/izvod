@@ -21,6 +21,16 @@ export async function channels(signal: AbortSignal): Promise<Channel[]> {
   return response.json()
 }
 
+export async function saveChannel(settings: Pick<Channel, 'name' | 'topic'>, id?: number): Promise<Channel> {
+  const response = await request(id === undefined ? 'channels' : `channels/${id}`, {
+    signal: AbortSignal.timeout(15_000),
+    method: id === undefined ? 'POST' : 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  })
+  return response.json()
+}
+
 export function signIn(password: string) {
   return request('auth/session', {
     method: 'POST',

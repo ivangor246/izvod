@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError, channels, signOut, type Channel } from './api'
+import { ChannelList } from './channels/ChannelList'
 import { SignIn } from './SignIn'
 import { usePreferences, type Theme } from './preferences'
 import type { Language } from './copy'
@@ -40,6 +41,16 @@ export function App() {
     window.addEventListener('pageshow', restore)
     return () => window.removeEventListener('pageshow', restore)
   }, [])
+
+  function updateChannel(saved: Channel) {
+    setWorkspace(current => {
+      if (current.view !== 'channels') return current
+      const channels = current.channels.some(channel => channel.id === saved.id)
+        ? current.channels.map(channel => channel.id === saved.id ? saved : channel)
+        : [...current.channels, saved]
+      return { view: 'channels', channels }
+    })
+  }
 
   async function leave() {
     setSigningOut(true)
@@ -84,17 +95,8 @@ export function App() {
           <button className="secondary" onClick={reload}>{t.retry}</button>
         </main>}
       {workspace.view === 'channels' &&
-        <main className="content">
-          <h1>{t.channels}</h1>
-          {workspace.channels.length === 0
-            ? <div className="empty"><h2>{t.empty}</h2><p>{t.emptyHelp}</p></div>
-            : <table>
-                <thead><tr><th scope="col">{t.channel}</th><th scope="col">{t.topic}</th></tr></thead>
-                <tbody>{workspace.channels.map(channel => (
-                  <tr key={channel.id}><th scope="row">{channel.name}</th><td>{channel.topic}</td></tr>
-                ))}</tbody>
-              </table>}
-        </main>}
+        <ChannelList channels={workspace.channels} t={t} onSaved={updateChannel} onReload={reload}
+          onExpired={() => setWorkspace({ view: 'signIn' })} />}
     </div>
   )
 }

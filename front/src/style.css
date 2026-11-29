@@ -110,6 +110,22 @@ figcaption {
 figcaption a { text-decoration: underline; text-underline-offset: .2em; }
 .content { padding: clamp(2rem, 5vw, 5rem) 0; }
 .content h1 { margin-bottom: 2rem; }
+.list-header, .editor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.list-header { justify-content: space-between; margin-bottom: 2rem; }
+.list-header h1 { margin: 0; }
+.list-header .primary, .editor-actions .primary { width: auto; margin: 0; }
+.channel-link { text-align: start; text-decoration: underline; text-underline-offset: .2em; max-width: 100%; }
+.channel-editor {
+  margin: auto; width: min(31rem, 92vw); max-height: 90dvh; overflow: auto;
+  padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+}
+.channel-editor::backdrop { background: rgb(18 22 19 / .55); }
+.channel-editor label { margin-top: 1rem; }
+.channel-editor input, .channel-editor textarea {
+  width: 100%; padding: .65rem; border: 1px solid var(--line); background: var(--field);
+}
+.channel-editor textarea { resize: vertical; }
+.editor-actions { justify-content: flex-end; margin-top: 1.25rem; }
 .empty { border-block: 1px solid var(--line); padding: 2rem 0; }
 .empty p { margin-top: .5rem; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: start; }
