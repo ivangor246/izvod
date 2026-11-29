@@ -32,6 +32,10 @@ The materials page uses a channel-specific URL fragment. It pages by material ID
 when the owner opens a record. Bodies are displayed as text, including any source markup.
 After an import, the owner can open the returned material, including a duplicate from an older page.
 
+Opening material details reads the saved assessment. A manual assessment sends one model request through the server,
+then reloads the stored result with its original topic, model, and timestamp. After an unconfirmed request, the
+owner can check the stored result. Automatic assessment is configured per channel from its materials page.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

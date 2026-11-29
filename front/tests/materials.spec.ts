@@ -22,6 +22,7 @@ test('owner imports an article, reads its source and can reopen a duplicate', as
     json: { ...summary, feed_urls: [], published_at: null, collected_at: '2026-04-01T10:00:00Z',
       body: '<h1>Field notes</h1>' },
   }))
+  await page.route('**/api/v1/channels/7/materials/42/assessment', route => route.fulfill({ status: 404 }))
 
   await page.goto('/')
   await page.getByRole('link', { name: 'Materials: Botany' }).click()

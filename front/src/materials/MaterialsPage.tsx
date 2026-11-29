@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { Channel } from '../api'
 import type { Messages } from '../copy'
+import { AssessmentSettings } from './AssessmentSettings'
 import { ArticleImport } from './ArticleImport'
 import { MaterialDialog } from './MaterialDialog'
 import { MaterialRead } from './MaterialRead'
@@ -27,7 +28,10 @@ export function MaterialsPage({ channel, t, onExpired }: Props) {
   return (
     <main className="content materials-page">
       <a className="channel-link" href="#channels">{t.channels}</a>
-      <h1>{t.materials} · {channel.name}</h1>
+      <div className="list-header">
+        <h1>{t.materials} · {channel.name}</h1>
+        <AssessmentSettings channel={channel} t={t} onExpired={onExpired} />
+      </div>
       <ArticleImport channel={channel.id} t={t} onImported={refresh} onOpen={setOpened} onExpired={onExpired} />
       <MaterialRead key={`${revision}-${before ?? 'first'}`} t={t} load={load} onExpired={onExpired}>{items => (
         <>

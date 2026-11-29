@@ -71,6 +71,14 @@ function putSettings(path: string, settings: object, timeoutMs = 15_000) {
   })
 }
 
+export function assessmentSettings(id: number, signal: AbortSignal) {
+  return loadSettings<{ enabled: boolean }>(`channels/${id}/assessment-settings`, signal)
+}
+
+export function saveAssessmentSettings(id: number, enabled: boolean) {
+  return putSettings(`channels/${id}/assessment-settings`, { enabled })
+}
+
 export function publicationSettings(id: number, signal: AbortSignal) {
   return loadSettings<PublicationSettings>(`channels/${id}/publication-settings`, signal)
 }

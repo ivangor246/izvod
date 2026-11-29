@@ -1,4 +1,4 @@
-import { request } from '../api'
+import { ApiError, request } from '../api'
 
 export interface Material {
   id: string
@@ -38,6 +38,32 @@ export function materials(channel: number, before: string | undefined, signal: A
 
 export function materialDetails(channel: number, id: string, signal: AbortSignal) {
   return read<MaterialDetails>(`channels/${channel}/materials/${id}`, signal)
+}
+
+type Rating = 'low' | 'medium' | 'high' | 'unknown'
+
+export interface SavedAssessment {
+  topic: string
+  provider: string
+  model: string
+  assessed_at: string
+  result: { relevance: Rating; timeliness: Rating; interest: Rating; reason: string }
+}
+
+export async function savedAssessment(channel: number, id: string, signal: AbortSignal) {
+  try {
+    return await read<SavedAssessment>(`channels/${channel}/materials/${id}/assessment`, signal)
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.status === 404) return null
+    throw failure
+  }
+}
+
+export function assessMaterial(channel: number, id: string, signal: AbortSignal) {
+  return request(`channels/${channel}/materials/${id}/assessment`, {
+    method: 'POST',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]),
+  })
 }
 
 export async function importArticle(channel: number, url: string, signal: AbortSignal) {
