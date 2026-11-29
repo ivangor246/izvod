@@ -1,5 +1,6 @@
 mod assessment;
 mod classification;
+mod publication;
 mod rss;
 mod search;
 
@@ -10,9 +11,16 @@ use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
 use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::Postgres;
+use izvod_adapters::telegram::Telegram;
 use tokio::time::sleep;
 
-pub async fn run(database: Postgres, documents: DocumentClient, search: Option<BraveSearch>, models: ModelClient) {
+pub async fn run(
+    database: Postgres,
+    documents: DocumentClient,
+    search: Option<BraveSearch>,
+    models: ModelClient,
+    bot: Option<Telegram>,
+) {
     let feeds = poll("RSS", || rss::collect_next(&database, &documents));
     let articles = async {
         if let Some(search) = search {
@@ -25,7 +33,12 @@ pub async fn run(database: Postgres, documents: DocumentClient, search: Option<B
     let classifications = poll("classification", || {
         classification::classify_next(&database, &models, models.has_credential_store())
     });
-    tokio::join!(feeds, articles, assessments, classifications);
+    let publications = async {
+        if let Some(bot) = bot {
+            poll("publication", || publication::publish_next(&database, &bot)).await;
+        }
+    };
+    tokio::join!(feeds, articles, assessments, classifications, publications);
 }
 
 async fn poll<F: Future<Output = Result<bool>>>(source: &'static str, next: impl Fn() -> F) {

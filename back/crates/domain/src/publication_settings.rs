@@ -14,7 +14,11 @@ pub struct PublicationSettings {
 
 impl PublicationSettings {
     pub fn permits_automatic_publication(&self, policy: EvidencePolicy, evidence: &DraftEvidence<'_>) -> bool {
-        self.auto_publish && policy.accepts(evidence)
+        self.permits_scheduled_publication(None, policy.accepts(evidence))
+    }
+
+    pub fn permits_scheduled_publication(&self, owner_approved: Option<bool>, evidence_accepted: bool) -> bool {
+        owner_approved.unwrap_or(self.auto_publish && evidence_accepted)
     }
 }
 
@@ -110,6 +114,24 @@ mod tests {
         settings.auto_publish = true;
         assert!(settings.permits_automatic_publication(EvidencePolicy::default(), &evidence));
         assert!(!settings.permits_automatic_publication(EvidencePolicy::TwoIndependentSources, &evidence));
+    }
+
+    #[test]
+    fn scheduled_publication_honors_owner_decisions_before_automatic_eligibility() {
+        for auto_publish in [false, true] {
+            let settings = PublicationSettings {
+                format: PostFormat::new("English", "Concise", 500).unwrap(),
+                auto_publish,
+            };
+            for accepted in [false, true] {
+                assert!(settings.permits_scheduled_publication(Some(true), accepted));
+                assert!(!settings.permits_scheduled_publication(Some(false), accepted));
+                assert_eq!(
+                    settings.permits_scheduled_publication(None, accepted),
+                    auto_publish && accepted
+                );
+            }
+        }
     }
 
     #[test]

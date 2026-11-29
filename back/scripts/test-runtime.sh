@@ -194,6 +194,20 @@ request("POST", f"{channel_url}/web-search", 503)
 request("POST", f"{channel_url}/web-search/collect", 401, authenticated=False)
 request("POST", f"{missing_url}/web-search/collect", 404)
 request("POST", f"{channel_url}/web-search/collect", 503)
+publication_schedule = f"{channel_url}/publication-schedule"
+empty = {"time_zone": "UTC", "slots": []}
+weekly = {"time_zone": "Europe/Moscow", "slots": [{"weekday": 1, "time": "09:30"}]}
+for method, payload in [("GET", None), ("PUT", weekly)]:
+    request(method, publication_schedule, 401, payload, authenticated=False)
+    request(method, f"{missing_url}/publication-schedule", 404, payload)
+assert request("GET", publication_schedule, 200) == empty
+assert request("PUT", publication_schedule, 200, weekly) == weekly
+for invalid in [{}, ["UTC", []], {**weekly, "time_zone": "Invalid/Zone"}, {**weekly, "slots": weekly["slots"] * 2}]:
+    request("PUT", publication_schedule, 422, invalid)
+assert request("GET", publication_schedule, 200) == weekly
+assert request("GET", f"{channels_url}/{second['id']}/publication-schedule", 200) == empty
+assert request("PUT", publication_schedule, 200, empty) == empty
+
 schedule_url = f"{channel_url}/collection-schedule"
 manual = {"interval_minutes": None}
 hourly = {"interval_minutes": 60}
@@ -414,6 +428,16 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.channels DROP COLUMN publication_time_zone,
+        DROP COLUMN publication_slots, DROP COLUMN publication_checked_at;
+        ALTER TABLE izvod.telegram_deliveries DROP COLUMN scheduled_local_minute;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '285929e4384acfbb7e37bb0b507b96f29b3a9c5f345da0d0ddf070824abc8fa4a07975a36e272c553bc2ad288dd8582c',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true "SELECT bool_and(publication_time_zone = 'UTC' AND publication_slots = '[]'::jsonb)
+        FROM izvod.channels"
+
     database_query "DROP TABLE izvod.telegram_deliveries;
         UPDATE public._izvod_migrations SET checksum = decode(
             'b2dd0e465ec5c7cc747cdcd73c71a11bf11051e88d24c36dfb39c512fe19412d0720eba47f04698eefbb9d2b26aa6ca7',

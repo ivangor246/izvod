@@ -1,5 +1,7 @@
 use anyhow::Result;
-use izvod_application::delivery::{Delivery, DeliveryGuard, DeliveryStatus, DeliveryStore, Reservation};
+use izvod_application::delivery::{
+    Delivery, DeliveryGuard, DeliveryStatus, DeliveryStore, PendingDelivery, Reservation,
+};
 use izvod_application::events::drafts::Draft;
 use izvod_application::telegram::TelegramDestination;
 use sqlx::types::Json;
@@ -95,22 +97,9 @@ impl DeliveryStore for Postgres {
         let Some(destination) = destination else {
             return Ok(Reservation::Conflict("Link a Telegram channel first"));
         };
-        let delivery = sqlx::query_scalar::<_, Json<Delivery>>(
-            "INSERT INTO izvod.telegram_deliveries AS d (channel_id, event_id, version, chat_id, bot_id)
-             VALUES ($1, $2, $3, $4, $5) RETURNING to_jsonb(d)",
-        )
-        .bind(channel)
-        .bind(event)
-        .bind(version)
-        .bind(destination.chat_id)
-        .bind(destination.bot_id)
-        .fetch_one(&mut *tx)
-        .await?;
+        let pending = record_attempt(&mut tx, channel, event, version, &destination, draft.0.text, None).await?;
         tx.commit().await?;
-        Ok(Reservation::New {
-            delivery: delivery.0,
-            text: draft.0.text,
-        })
+        Ok(Reservation::New(pending))
     }
 
     async fn lock_attempt(&self, attempt: i64) -> Result<Option<LockedDelivery>> {
@@ -124,6 +113,34 @@ impl DeliveryStore for Postgres {
         .await?;
         Ok(pending.map(|_| LockedDelivery { tx, attempt }))
     }
+}
+
+pub(super) async fn record_attempt(
+    connection: &mut PgConnection,
+    channel: i32,
+    event: i64,
+    version: i64,
+    destination: &TelegramDestination,
+    text: String,
+    scheduled_local_minute: Option<&str>,
+) -> Result<PendingDelivery> {
+    let delivery = sqlx::query_scalar::<_, Json<Delivery>>(
+        "INSERT INTO izvod.telegram_deliveries AS d
+             (channel_id, event_id, version, chat_id, bot_id, scheduled_local_minute)
+         VALUES ($1, $2, $3, $4, $5, $6::text::timestamp) RETURNING to_jsonb(d)",
+    )
+    .bind(channel)
+    .bind(event)
+    .bind(version)
+    .bind(destination.chat_id)
+    .bind(destination.bot_id)
+    .bind(scheduled_local_minute)
+    .fetch_one(connection)
+    .await?;
+    Ok(PendingDelivery {
+        delivery: delivery.0,
+        text,
+    })
 }
 
 pub struct LockedDelivery {
@@ -174,8 +191,8 @@ mod tests {
         db.review_draft(channel, event, 1, ReviewStatus::Approved).await?;
         let (first, second) = tokio::try_join!(db.reserve(channel, event, 1), db.reserve(channel, event, 1))?;
         let (receipt, text) = match (first, second) {
-            (Reservation::New { delivery, text }, Reservation::Conflict(_))
-            | (Reservation::Conflict(_), Reservation::New { delivery, text }) => (delivery, text),
+            (Reservation::New(PendingDelivery { delivery, text }), Reservation::Conflict(_))
+            | (Reservation::Conflict(_), Reservation::New(PendingDelivery { delivery, text })) => (delivery, text),
             _ => anyhow::bail!("Exactly one request must acquire the attempt"),
         };
         assert_eq!(text, revision.draft.text);
@@ -198,7 +215,7 @@ mod tests {
                 .is_some()
         );
         assert!(db.lock_attempt(receipt.attempt_id).await?.is_none());
-        let Reservation::New { delivery, .. } = db.reserve(channel, event, 1).await? else {
+        let Reservation::New(PendingDelivery { delivery, .. }) = db.reserve(channel, event, 1).await? else {
             anyhow::bail!("A confirmed non-delivery permits a new attempt");
         };
         assert_ne!(delivery.attempt_id, receipt.attempt_id);

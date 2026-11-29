@@ -77,6 +77,7 @@ async fn run() -> Result<()> {
             };
             let models = ModelClient::new(&ollama_url, credentials.clone())?;
             let telegram = Telegram::new(credentials.clone())?;
+            let scheduled_bot = credentials.as_ref().map(|_| telegram.clone());
             let app = http::router(
                 database.clone(),
                 documents.clone(),
@@ -90,7 +91,7 @@ async fn run() -> Result<()> {
                     tokio::select! {
                         biased;
                         () = shutdown => {},
-                        () = workers::run(database, documents, scheduled_search, models) => {},
+                        () = workers::run(database, documents, scheduled_search, models, scheduled_bot) => {},
                     }
                 })
                 .await

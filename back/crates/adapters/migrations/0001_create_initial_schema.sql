@@ -150,3 +150,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS active_telegram_delivery ON izvod.telegram_del
     WHERE state <> 'not_sent';
 
 CREATE INDEX IF NOT EXISTS telegram_delivery_history ON izvod.telegram_deliveries (channel_id, event_id, attempt_id);
+
+ALTER TABLE izvod.channels
+    ADD COLUMN IF NOT EXISTS publication_time_zone text NOT NULL DEFAULT 'UTC',
+    ADD COLUMN IF NOT EXISTS publication_slots jsonb NOT NULL DEFAULT '[]'
+        CHECK (jsonb_typeof(publication_slots) = 'array'),
+    ADD COLUMN IF NOT EXISTS publication_checked_at timestamptz;
+
+CREATE INDEX IF NOT EXISTS scheduled_channels ON izvod.channels (id)
+    WHERE publication_slots <> '[]'::jsonb AND telegram_destination IS NOT NULL;
+
+ALTER TABLE izvod.telegram_deliveries
+    ADD COLUMN IF NOT EXISTS scheduled_local_minute timestamp;
+
+CREATE UNIQUE INDEX IF NOT EXISTS one_delivery_per_slot
+    ON izvod.telegram_deliveries (channel_id, scheduled_local_minute)
+    WHERE scheduled_local_minute IS NOT NULL;

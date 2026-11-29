@@ -4,6 +4,7 @@ mod events;
 mod evidence;
 mod materials;
 mod publication;
+mod publication_schedule;
 mod rss;
 mod search;
 mod telegram;
@@ -163,6 +164,10 @@ pub(super) fn router(
         .route(
             "/api/v1/channels/{id}/evidence-policy",
             get(evidence::fetch).put(evidence::update),
+        )
+        .route(
+            "/api/v1/channels/{id}/publication-schedule",
+            get(publication_schedule::fetch).put(publication_schedule::update),
         )
         .route(
             "/api/v1/channels/{id}/publication-settings",

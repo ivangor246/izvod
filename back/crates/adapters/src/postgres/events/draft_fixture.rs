@@ -7,19 +7,24 @@ use jiff::Timestamp;
 
 use super::{Postgres, create_event};
 
-pub(super) const LAUNCH_URL: &str = "https://example.org/launch";
+const LAUNCH_URL: &str = "https://example.org/launch";
 
 pub(super) async fn draft_fixture(db: &Postgres) -> Result<(i32, i64, DraftVersion)> {
     let channel = db.insert_channel(ChannelSettings::new("News", "Space")?).await?.id;
+    let (event, draft) = draft_fixture_in(db, channel).await?;
+    Ok((channel, event, draft))
+}
+
+pub(super) async fn draft_fixture_in(db: &Postgres, channel: i32) -> Result<(i64, DraftVersion)> {
     let event = create_event(&mut *db.pool.acquire().await?, channel).await?;
-    let url = LAUNCH_URL;
+    let url = format!("{LAUNCH_URL}/{event}");
     let material_id = sqlx::query_scalar(
         "INSERT INTO izvod.materials (channel_id, event_id, article_url, url_digest)
          VALUES ($1, $2, $3, sha256(convert_to($3, 'UTF8'))) RETURNING id",
     )
     .bind(channel)
     .bind(event)
-    .bind(url)
+    .bind(&url)
     .fetch_one(&db.pool)
     .await?;
     let report = EvidenceReport {
@@ -32,7 +37,7 @@ pub(super) async fn draft_fixture(db: &Postgres) -> Result<(i32, i64, DraftVersi
                 role: SourceRole::Primary,
                 origin_id: Some(material_id),
             },
-            article_url: url.into(),
+            article_url: url.clone(),
         }],
         provider: "ollama".into(),
         model: "fixture".into(),
@@ -55,5 +60,5 @@ pub(super) async fn draft_fixture(db: &Postgres) -> Result<(i32, i64, DraftVersi
             edited_at: None,
         },
     };
-    Ok((channel, event, version))
+    Ok((event, version))
 }

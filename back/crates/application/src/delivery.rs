@@ -23,8 +23,13 @@ pub enum DeliveryStatus {
     NotSent,
 }
 
+pub struct PendingDelivery {
+    pub delivery: Delivery,
+    pub text: String,
+}
+
 pub enum Reservation {
-    New { delivery: Delivery, text: String },
+    New(PendingDelivery),
     Published(Delivery),
     Missing,
     Conflict(&'static str),
@@ -79,16 +84,24 @@ pub async fn publish(
     event: i64,
     version: i64,
 ) -> Result<Delivery, DeliveryError> {
-    let (delivery, text) = match store
+    let pending = match store
         .reserve(channel, event, version)
         .await
         .map_err(DeliveryError::Storage)?
     {
-        Reservation::New { delivery, text } => (delivery, text),
+        Reservation::New(pending) => pending,
         Reservation::Published(receipt) => return Ok(receipt),
         Reservation::Missing => return Err(DeliveryError::Missing),
         Reservation::Conflict(reason) => return Err(DeliveryError::Conflict(reason)),
     };
+    dispatch(store, publisher, pending).await
+}
+
+pub async fn dispatch(
+    store: &impl DeliveryStore,
+    publisher: &impl Publisher,
+    PendingDelivery { delivery, text }: PendingDelivery,
+) -> Result<Delivery, DeliveryError> {
     let bot = publisher.prepare(delivery.bot_id).await;
     let guard = store
         .lock_attempt(delivery.attempt_id)

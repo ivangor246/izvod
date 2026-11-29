@@ -5,6 +5,9 @@ mod draft_fixture;
 mod drafts;
 mod evidence;
 mod scheduled;
+mod scheduled_delivery;
+
+pub use scheduled_delivery::SlotCheck;
 
 pub use scheduled::ClassificationLease;
 

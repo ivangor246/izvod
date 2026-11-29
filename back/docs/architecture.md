@@ -99,16 +99,19 @@ the channel's text limit. A later evidence check or format change leaves previou
 Owner review is the default. An edit creates a pending revision with its original evidence and source links.
 Only the latest revision accepts review decisions. Approval requires the reviewed evidence and format to be current.
 Historical decisions remain attached to the corresponding versions.
-Each channel can opt into automatic
-publishing for drafts that meet its evidence policy. Collection runs on its own interval. Scheduled delivery uses
-weekday and time slots in the channel's time zone, with at most one post per slot. Missed slots are skipped.
+Weekly publication slots use the channel's local time. PostgreSQL checks the current minute and locks one due
+channel at a time. The worker selects the oldest eligible event by ID, skipping superseded or stale drafts.
+An explicit approval qualifies a current revision. A pending revision requires channel opt-in and accepted evidence.
+Rejection excludes the revision. Collection schedules operate independently.
 
 ## Persistence
 
 PostgreSQL stores content, settings, owner sessions, and background jobs. Job leases allow interrupted work to resume.
-An owner publication reserves the approved revision and its linked chat under the channel lock. This commits the
+Both publication paths reserve the selected revision and its linked chat under the channel lock. This commits the
 decision to publish that text to that destination. A partial unique index allows one sent or unconfirmed attempt
-per channel event. Before sending, the adapter checks that the current token belongs to the linked bot.
+per channel event. Scheduled attempts also have a unique channel and local minute, including after a failed send or
+a daylight saving clock change. The worker records empty checks so other servers can take the next channel.
+Before sending, the adapter checks that the current token belongs to the linked bot.
 
 The server locks only the attempt row during the Telegram send. This excludes manual resolution while the request
 is in flight. A matching receipt records the message ID. A definite refusal releases the event for another attempt.

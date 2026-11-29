@@ -370,6 +370,31 @@ PUT returns `409` if the attempt is sending, already resolved, or belongs to ano
 Telegram can accept a message for delayed delivery and initially return message ID zero. Keep the attempt
 unconfirmed while delivery is still possible. [Telegram Message](https://core.telegram.org/bots/api#message).
 
+### Scheduled Telegram publication
+
+Use an owner session to GET or PUT `/api/v1/channels/{id}/publication-schedule`. PUT replaces the entire schedule.
+For example, this schedules a post on Monday at 09:30 and Friday at 17:00 in Moscow.
+
+```json
+{
+  "time_zone": "Europe/Moscow",
+  "slots": [{"weekday": 1, "time": "09:30"}, {"weekday": 5, "time": "17:00"}]
+}
+```
+
+Use a named time zone recognized by PostgreSQL, ISO weekdays (Monday = 1, Sunday = 7), and 24-hour `HH:MM` times.
+Duplicate slots, invalid times, and unknown zones return `422`. GET and PUT return slots in weekday and time order.
+Channels start with `{"time_zone":"UTC","slots":[]}`. Save an empty list to turn off scheduled delivery.
+
+Link a Telegram destination and configure the bot credential before the first slot. With `auto_publish: false`,
+only owner-approved drafts qualify. With `auto_publish: true`, a pending draft also qualifies if its current evidence
+passes the channel policy. Rejected revisions always stay out of the queue. The worker considers only the latest
+revision, rechecks its evidence and format, and chooses the eligible event with the lowest ID.
+
+The worker checks the current local minute. A missed slot expires. A slot with a reserved attempt is consumed even
+if Telegram rejects the send. A repeated local time during a clock change permits only one reservation.
+Use the event delivery endpoint to inspect or reconcile the attempt.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

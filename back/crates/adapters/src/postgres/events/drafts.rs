@@ -146,7 +146,7 @@ impl DraftStore for Postgres {
 
 #[cfg(test)]
 mod tests {
-    use super::super::draft_fixture::{LAUNCH_URL, draft_fixture};
+    use super::super::draft_fixture::draft_fixture;
     use izvod_application::channels::ChannelStore;
     use izvod_application::events::drafts::{DraftError, edit};
     use izvod_application::events::evidence::EvidenceStore;
@@ -204,7 +204,8 @@ mod tests {
         let unchanged = edit(&db, channel, event, 2, &version.draft.text).await.unwrap();
         assert_eq!(unchanged.version, 2);
         assert_eq!(unchanged.review_status, ReviewStatus::Rejected);
-        let text = format!("Edited launch report\n\n{LAUNCH_URL}");
+        let url = &version.draft.evidence.report.sources[0].article_url;
+        let text = format!("Edited launch report\n\n{url}");
         let edited = edit(&db, channel, event, 2, &text).await.unwrap();
         assert_eq!(edited.version, 3);
         assert_eq!(edited.review_status, ReviewStatus::Pending);
