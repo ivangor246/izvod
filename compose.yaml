@@ -12,7 +12,10 @@ services:
       PG_USER: *postgres-user
       PG_PASS: *postgres-password
       IZVOD_MASTER_KEY: ${IZVOD_MASTER_KEY:-}
+      IZVOD_OLLAMA_URL: ${IZVOD_OLLAMA_URL:-http://host.docker.internal:11434}
       RUST_LOG: ${RUST_LOG:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${IZVOD_PORT:-3000}:3000"
     depends_on:

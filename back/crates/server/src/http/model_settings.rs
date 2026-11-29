@@ -1,8 +1,9 @@
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn_with_state, map_response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
+use izvod_adapters::model_client::{ModelClient, ProbeError};
 use izvod_adapters::postgres::Postgres;
 use izvod_application::model_settings::{ModelSelection, ModelSettingsStore};
 use izvod_application::owner_sessions::OwnerSessions;
@@ -26,13 +27,30 @@ impl From<ModelSelection> for ModelBody {
     }
 }
 
-pub(super) fn router(database: Postgres) -> Router {
+pub(super) fn router(database: Postgres, models: ModelClient) -> Router {
     Router::new()
         .route("/api/v1/settings/model", get(fetch).put(update).delete(clear))
+        .with_state(database.clone())
+        .route("/api/v1/settings/model/test", post(probe))
         .route_layer(from_fn_with_state(OwnerSessions::new(database.clone()), require_owner))
         .layer(DefaultBodyLimit::max(8192))
         .layer(map_response(no_store))
-        .with_state(database)
+        .with_state((database, models))
+}
+
+async fn probe(State((database, models)): State<(Postgres, ModelClient)>) -> Result<StatusCode, StatusCode> {
+    let selection = database
+        .model_selection()
+        .await
+        .map_err(internal_error)?
+        .ok_or(StatusCode::CONFLICT)?;
+    models.probe(&selection).await.map_err(|error| match error {
+        ProbeError::MissingCredential => StatusCode::SERVICE_UNAVAILABLE,
+        ProbeError::InvalidModel => StatusCode::UNPROCESSABLE_ENTITY,
+        ProbeError::Provider => StatusCode::BAD_GATEWAY,
+        ProbeError::Storage(error) => internal_error(error),
+    })?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn fetch(State(database): State<Postgres>) -> Result<Json<Option<ModelBody>>, StatusCode> {

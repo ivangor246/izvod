@@ -144,11 +144,15 @@ local = {"provider": "ollama", "model": "fixture:local"}
 request("GET", model_url, 401, authenticated=False)
 request("PUT", model_url, 401, local, authenticated=False)
 request("DELETE", model_url, 401, authenticated=False)
+request("POST", f"{model_url}/test", 401, authenticated=False)
+request("POST", f"{model_url}/test", 409)
 assert request("GET", model_url, 200) is None
 for provider in ["openai", "anthropic", "deepseek", "yandex", "ollama"]:
     selection = {"provider": provider, "model": "fixture:local"}
     assert request("PUT", model_url, 200, {**selection, "model": " fixture:local "}) == selection
     assert request("GET", model_url, 200) == selection
+    if provider != "ollama":
+        request("POST", f"{model_url}/test", 503)
 for invalid in [{**local, "provider": "brave-search"}, {**local, "model": " "}, ["ollama", "model"], {}]:
     request("PUT", model_url, 422, invalid)
 assert request("GET", model_url, 200) == local

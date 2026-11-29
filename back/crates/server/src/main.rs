@@ -11,6 +11,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
+use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::{CredentialStore, Postgres};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -68,7 +69,13 @@ async fn run() -> Result<()> {
             let credentials = CredentialStore::from_env(database.clone())?.map(Arc::new);
             let search = BraveSearch::new(credentials.clone())?;
             let scheduled_search = credentials.as_ref().map(|_| search.clone());
-            let app = http::router(database.clone(), documents.clone(), credentials, search);
+            let ollama_url = match env::var("IZVOD_OLLAMA_URL") {
+                Ok(url) => url,
+                Err(env::VarError::NotPresent) => "http://localhost:11434".to_owned(),
+                Err(error) => return Err(error).context("Invalid IZVOD_OLLAMA_URL"),
+            };
+            let models = ModelClient::new(&ollama_url, credentials.clone())?;
+            let app = http::router(database.clone(), documents.clone(), credentials, search, models);
             axum::serve(listener, app)
                 .with_graceful_shutdown(async move {
                     tokio::select! {

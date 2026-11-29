@@ -14,6 +14,7 @@ use axum::response::Response;
 use axum::routing::get;
 use izvod_adapters::brave_search::BraveSearch;
 use izvod_adapters::documents::DocumentClient;
+use izvod_adapters::model_client::ModelClient;
 use izvod_adapters::postgres::{CredentialStore, Postgres};
 
 pub fn router(
@@ -21,6 +22,7 @@ pub fn router(
     documents: DocumentClient,
     credentials: Option<Arc<CredentialStore>>,
     search: BraveSearch,
+    models: ModelClient,
 ) -> Router {
     Router::new()
         .route("/health", get(|| async { "ok\n" }))
@@ -28,7 +30,7 @@ pub fn router(
         .with_state(database.clone())
         .merge(channels::router(database.clone(), documents, search))
         .merge(credentials::router(database.clone(), credentials))
-        .merge(model_settings::router(database.clone()))
+        .merge(model_settings::router(database.clone(), models))
         .merge(owner_sessions::router(database))
 }
 

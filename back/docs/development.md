@@ -57,6 +57,16 @@ The server trims surrounding spaces. An empty identifier, a control character, o
 `GET` returns the saved object or `null` when no model is selected. `DELETE` clears the selection and returns `204`.
 Selection works before credentials are configured. Saving a model makes no provider request.
 
+An owner can call `POST /api/v1/settings/model/test` with an empty body to send a short prompt to the selected model.
+Each call can consume provider quota. The timeout is 60 seconds and the output limit is 256 tokens.
+A nonempty text reply returns `204`. No selection returns `409`, a missing cloud key or master key returns `503`,
+and a failed provider request or empty reply returns `502`.
+Yandex expects a model URI such as `gpt://<folder>/<model>/latest`. An invalid URI returns `422` during the probe.
+
+Ollama uses no integration key. Set `IZVOD_OLLAMA_URL` to a base URL reachable from the server.
+The default is `http://localhost:11434` outside Compose and `http://host.docker.internal:11434` inside Compose.
+On Linux, a host Ollama instance must listen on an address reachable from the Docker network.
+
 ## Channels
 
 `GET /api/v1/channels` lists channels by ID. `POST /api/v1/channels` creates a channel and returns it with `201`.

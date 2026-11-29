@@ -12,6 +12,7 @@ aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-
 encoding_rs = "0.8.44"
 feed-rs = "3.1.0"
 form_urlencoded = "1.2.2"
+genai = "0.7.6"
 hex = "0.4.3"
 izvod-application = { path = "../application" }
 izvod-domain = { path = "../domain" }
