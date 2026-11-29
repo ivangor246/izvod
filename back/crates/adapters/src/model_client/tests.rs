@@ -186,3 +186,51 @@ async fn checks_event_evidence_using_saved_urls_and_visible_text() -> Result<()>
     assert_eq!(data["articles"][0]["excerpt"], "Flight log");
     Ok(())
 }
+
+#[tokio::test]
+async fn writes_a_draft_with_the_configured_format_and_evidence_limits() -> Result<()> {
+    use izvod_application::events::drafts::DraftWriter;
+    use izvod_application::events::evidence::{CitedFinding, EventEvidence, EvidenceReport, Finding, SourceRole};
+    use izvod_domain::publication_settings::PostFormat;
+
+    let (client, fixture) = ollama_fixture("Le lancement est annoncé.").await?;
+    let url = "https://example.org/launch";
+    let report = EvidenceReport {
+        claim: "Launch announced".into(),
+        reason: "Only one report.".into(),
+        score: None,
+        sources: vec![CitedFinding {
+            finding: Finding {
+                material_id: 1,
+                role: SourceRole::Supporting,
+                origin_id: None,
+            },
+            article_url: url.into(),
+        }],
+        provider: "ollama".into(),
+        model: "fixture".into(),
+        checked_at: Timestamp::UNIX_EPOCH,
+    };
+    let evidence = EventEvidence {
+        report,
+        total_materials: 2,
+        policy_accepted: false,
+        authoritative_material_ids: vec![],
+    };
+    let format = PostFormat::new("French", "News brief", 80)?;
+    let model = ModelSelection::parse("ollama", "fixture:local")?;
+    assert_eq!(
+        client.write(&model, &evidence, &format, 52).await.unwrap(),
+        "Le lancement est annoncé."
+    );
+    let messages = fixture.await?["messages"].clone();
+    let input: Value = serde_json::from_str(messages[1]["content"].as_str().unwrap())?;
+    assert_eq!(input["language"], "French");
+    assert_eq!(input["style"], "News brief");
+    assert_eq!(input["claim"], "Launch announced");
+    assert_eq!(input["body_limit"], 52);
+    assert_eq!(input["policy_accepted"], false);
+    assert_eq!(input["total_materials"], 2);
+    assert!(!input.to_string().contains(url));
+    Ok(())
+}

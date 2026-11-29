@@ -1,3 +1,4 @@
+pub(super) mod drafts;
 pub(super) mod evidence;
 
 use axum::extract::{Path, State};

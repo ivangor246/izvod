@@ -235,6 +235,14 @@ events_url = f"{channel_url}/events"
 for method in ["GET", "POST"]:
     request(method, f"{events_url}/1/evidence", 401, authenticated=False)
     request(method, f"{events_url}/1/evidence", 404)
+draft_url = f"{events_url}/1/draft"
+request("GET", draft_url, 401, authenticated=False)
+request("POST", draft_url, 401, {"expected_version": 0}, authenticated=False)
+request("GET", draft_url, 404)
+request("GET", f"{draft_url}?version=0", 400)
+request("POST", draft_url, 404, {"expected_version": 0})
+for invalid in [{}, [0], {"expected_version": -1}]:
+    request("POST", draft_url, 422, invalid)
 attach_url = f"{events_url}/1/materials/1"
 classify_url = f"{channel_url}/materials/1/classify"
 request("PUT", attach_url, 401, authenticated=False)
@@ -377,6 +385,13 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "DROP TABLE izvod.event_drafts;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '8cad3f2bdd3a046474cb5dfb00edefe106b98c193f7aa8701e4d15c619ec2d7c1eaed92175a03fed5abb8c94cdf84e68',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT NOT EXISTS (SELECT FROM izvod.event_drafts)'
+
     database_query "ALTER TABLE izvod.rss_sources DROP COLUMN authoritative;
         ALTER TABLE izvod.material_feeds DROP COLUMN matches_saved_content;
         WITH legacy AS (
@@ -411,7 +426,7 @@ expect_publication_settings_upgrade() {
     database_true "SELECT to_regclass('izvod.pending_material_classifications') IS NOT NULL"
 
     database_query "ALTER TABLE izvod.materials DROP COLUMN event_id;
-        DROP TABLE izvod.events;
+        DROP TABLE izvod.event_drafts, izvod.events;
         INSERT INTO izvod.materials (channel_id, article_url, url_digest)
         SELECT min(id), 'https://example.org/pre-events', sha256(convert_to('https://example.org/pre-events', 'UTF8'))
         FROM izvod.channels;

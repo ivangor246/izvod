@@ -119,3 +119,12 @@ CREATE INDEX IF NOT EXISTS pending_material_classifications ON izvod.materials (
 
 ALTER TABLE izvod.events
     ADD COLUMN IF NOT EXISTS evidence jsonb CHECK (jsonb_typeof(evidence) = 'object');
+
+CREATE TABLE IF NOT EXISTS izvod.event_drafts (
+    channel_id integer NOT NULL,
+    event_id bigint NOT NULL,
+    version bigint NOT NULL CHECK (version > 0),
+    content jsonb NOT NULL CHECK (jsonb_typeof(content) = 'object'),
+    PRIMARY KEY (channel_id, event_id, version),
+    FOREIGN KEY (channel_id, event_id) REFERENCES izvod.events (channel_id, id) ON DELETE CASCADE
+);

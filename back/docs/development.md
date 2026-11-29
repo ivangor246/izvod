@@ -290,6 +290,25 @@ successful check. A membership change during inference returns `409`, and an inv
 A failed refresh preserves the previous report. Concurrent successful checks for the same membership keep the last
 saved report. Model configuration errors use the model probe's status codes.
 
+### Event drafts
+
+An owner can generate a draft with `POST /api/v1/channels/{id}/events/{event_id}/draft`.
+Send `{"expected_version":0}` for the first draft or the latest version number for a revision. Success returns
+`201` with the new version, final plain text, language, style, character limit, generator, timestamp, and the
+evidence snapshot. Each successful request creates one immutable revision for owner review.
+
+Generation requires a saved evidence report with at least one primary or supporting material. Reports with
+contradictions or incomplete coverage can produce a draft for review. The model receives the claim, assessment
+reason, source roles, coverage count, policy result, language, style, and remaining character budget.
+The server appends the stored URLs of supporting, primary, and contradicting materials, one per line.
+The channel limit includes the body, separators, and links, counted in Unicode characters.
+
+`GET` on the same path reads the latest version. Append `?version=1` to read a specific revision.
+A missing event or requested draft returns `404`. A missing report, supporting source, or model returns `409`.
+A stale version or a change to the evidence snapshot or format during generation also returns `409`.
+If citations leave no space for text, generation returns `422` before calling the provider.
+An invalid or oversized model reply returns `502`. The previous draft stays available after a failed request.
+
 ## Runtime and migrations
 
 Set `POSTGRES_PASSWORD` in `.env` or the environment used to run Compose. `POSTGRES_DB` and `POSTGRES_USER` are

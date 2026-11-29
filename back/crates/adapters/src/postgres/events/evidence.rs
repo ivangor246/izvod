@@ -77,7 +77,11 @@ impl EvidenceStore for Postgres {
     }
 }
 
-async fn read_evidence(connection: &mut PgConnection, channel: i32, event: i64) -> Result<Option<EventEvidence>> {
+pub(super) async fn read_evidence(
+    connection: &mut PgConnection,
+    channel: i32,
+    event: i64,
+) -> Result<Option<EventEvidence>> {
     let row = sqlx::query(
         "SELECT e.evidence, c.evidence_mode, c.minimum_evidence_score,
                  ARRAY(SELECT source.material_id

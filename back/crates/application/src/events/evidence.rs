@@ -32,12 +32,12 @@ pub enum SourceRole {
 }
 
 impl SourceRole {
-    fn supports(self) -> bool {
+    pub(super) fn supports(self) -> bool {
         matches!(self, Self::Primary | Self::Supporting)
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Finding {
     pub material_id: i64,
@@ -54,14 +54,14 @@ pub struct EvidenceAnalysis {
     pub findings: Vec<Finding>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CitedFinding {
     #[serde(flatten)]
     pub finding: Finding,
     pub article_url: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EvidenceReport {
     pub claim: String,
     pub reason: String,
@@ -72,7 +72,7 @@ pub struct EvidenceReport {
     pub checked_at: Timestamp,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventEvidence {
     pub report: EvidenceReport,
     pub total_materials: i64,

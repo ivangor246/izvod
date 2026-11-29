@@ -91,6 +91,10 @@ Corroboration requires two known, distinct reporting origins. Syndicated copies 
 Score thresholds use whole percentages from 0 to 100, inclusive. Meeting a score threshold requires a model score
 and at least one supporting source.
 
+Each generated draft is an immutable event revision. Its evidence snapshot retains the checked claim, assessment
+reason, material roles, and policy result at generation time. The server appends source URLs and counts them toward
+the channel's text limit. A later evidence check or format change leaves previous revisions available for review.
+
 Owner review is the default. Approval applies to a specific draft version. Each channel can opt into automatic
 publishing for drafts that meet its evidence policy. Collection runs on its own interval. Scheduled delivery uses
 weekday and time slots in the channel's time zone, with at most one post per slot. Missed slots are skipped.

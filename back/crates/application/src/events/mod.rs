@@ -1,4 +1,5 @@
 pub mod assignment;
+pub mod drafts;
 pub mod evidence;
 
 use std::future::Future;
