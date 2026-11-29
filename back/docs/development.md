@@ -290,6 +290,21 @@ successful check. A membership change during inference returns `409`, and an inv
 A failed refresh preserves the previous report. Concurrent successful checks for the same membership keep the last
 saved report. Model configuration errors use the model probe's status codes.
 
+### Automatic event preparation
+
+Use an owner session to GET or PUT `/api/v1/channels/{id}/preparation-settings`.
+Send `{"enabled":true}` to prepare events in the background. Channels start with this setting disabled.
+Enabling it includes existing events that have materials and no draft. Select a model first.
+Cloud models also require a master key and the corresponding saved credential.
+
+The worker saves an evidence report, then creates a pending first draft when at least one source supports the claim.
+It reuses a saved report and checks again if new materials join the event before the first draft.
+A report without support stays available for review. A manual evidence check can also supply a new report.
+Once any draft exists, the owner controls further revisions. Preparation and scheduled delivery have separate settings.
+
+A failed model call becomes eligible for retry after 15 minutes. Disabling preparation discards in-flight results.
+Saving a manual report during preparation takes precedence over the background result.
+
 ### Event drafts
 
 An owner can generate a draft with `POST /api/v1/channels/{id}/events/{event_id}/draft`.

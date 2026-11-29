@@ -39,6 +39,31 @@ pub(super) async fn inputs_current(
         && read_evidence(connection, channel, event).await?.as_ref() == Some(&draft.evidence))
 }
 
+pub(super) async fn append_locked(
+    connection: &mut PgConnection,
+    channel: i32,
+    event: i64,
+    version: &DraftVersion,
+) -> Result<bool> {
+    let Some(current) = settings(connection, channel, event).await? else {
+        return Ok(false);
+    };
+    let draft = &version.draft;
+    if current.current_version.checked_add(1) != Some(version.version)
+        || !inputs_current(connection, channel, event, &current.format, draft).await?
+    {
+        return Ok(false);
+    }
+    sqlx::query("INSERT INTO izvod.event_drafts (channel_id, event_id, version, content) VALUES ($1, $2, $3, $4)")
+        .bind(channel)
+        .bind(event)
+        .bind(version.version)
+        .bind(Json(draft))
+        .execute(connection)
+        .await?;
+    Ok(true)
+}
+
 impl DraftStore for Postgres {
     async fn draft_settings(&self, channel: i32, event: i64) -> Result<Option<DraftSettings>> {
         settings(&mut *self.pool.acquire().await?, channel, event).await
@@ -49,24 +74,9 @@ impl DraftStore for Postgres {
         if !lock_channel(&mut tx, channel).await? {
             return Ok(false);
         }
-        let Some(current) = settings(&mut tx, channel, event).await? else {
-            return Ok(false);
-        };
-        let draft = &version.draft;
-        if current.current_version.checked_add(1) != Some(version.version)
-            || !inputs_current(&mut tx, channel, event, &current.format, draft).await?
-        {
-            return Ok(false);
-        }
-        sqlx::query("INSERT INTO izvod.event_drafts (channel_id, event_id, version, content) VALUES ($1, $2, $3, $4)")
-            .bind(channel)
-            .bind(event)
-            .bind(version.version)
-            .bind(Json(draft))
-            .execute(&mut *tx)
-            .await?;
+        let appended = append_locked(&mut tx, channel, event, version).await?;
         tx.commit().await?;
-        Ok(true)
+        Ok(appended)
     }
 
     async fn review_draft(

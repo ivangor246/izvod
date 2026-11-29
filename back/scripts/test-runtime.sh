@@ -238,7 +238,7 @@ assert request("PUT", search_schedule, 200, manual) == manual
 
 disabled = {"enabled": False}
 enabled = {"enabled": True}
-for name in ["assessment-settings", "classification-settings"]:
+for name in ["assessment-settings", "classification-settings", "preparation-settings"]:
     settings = f"{channel_url}/{name}"
     request("GET", settings, 401, authenticated=False)
     request("PUT", settings, 401, enabled, authenticated=False)
@@ -428,6 +428,14 @@ expect_owner_sessions() {
 }
 
 expect_publication_settings_upgrade() {
+    database_query "ALTER TABLE izvod.channels DROP COLUMN auto_prepare;
+        ALTER TABLE izvod.events DROP COLUMN preparation_available_at, DROP COLUMN evidence_material_count;
+        UPDATE public._izvod_migrations SET checksum = decode(
+            '06164919d01cd11be136178ddcebb269f5272a15e45620542692270ba129dddc1c7810974a6f2718eb3680e45c79ac09',
+            'hex') WHERE version = 1 AND success"
+    compose run --rm -T --no-deps app migrate
+    database_true 'SELECT bool_and(NOT auto_prepare) FROM izvod.channels'
+
     database_query "ALTER TABLE izvod.channels DROP COLUMN publication_time_zone,
         DROP COLUMN publication_slots, DROP COLUMN publication_checked_at;
         ALTER TABLE izvod.telegram_deliveries DROP COLUMN scheduled_local_minute;
@@ -748,6 +756,7 @@ db_address=$(compose port db 5432)
     cargo test --locked -p izvod-server scheduled_search_uses_the_channel_topic_once -- --ignored
     cargo test --locked -p izvod-server assesses_pending_materials -- --ignored
     cargo test --locked -p izvod-server classifies_eligible_materials -- --ignored
+    cargo test --locked -p izvod-server prepares_first_event_drafts_in_the_background -- --ignored
 )
 expect_clean_stop_during_migration
 

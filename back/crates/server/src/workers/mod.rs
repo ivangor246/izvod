@@ -1,5 +1,6 @@
 mod assessment;
 mod classification;
+mod preparation;
 mod publication;
 mod rss;
 mod search;
@@ -33,12 +34,22 @@ pub async fn run(
     let classifications = poll("classification", || {
         classification::classify_next(&database, &models, models.has_credential_store())
     });
+    let preparations = poll("event preparation", || {
+        preparation::prepare_next(&database, &models, models.has_credential_store())
+    });
     let publications = async {
         if let Some(bot) = bot {
             poll("publication", || publication::publish_next(&database, &bot)).await;
         }
     };
-    tokio::join!(feeds, articles, assessments, classifications, publications);
+    tokio::join!(
+        feeds,
+        articles,
+        assessments,
+        classifications,
+        preparations,
+        publications
+    );
 }
 
 async fn poll<F: Future<Output = Result<bool>>>(source: &'static str, next: impl Fn() -> F) {

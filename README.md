@@ -6,7 +6,9 @@ The backend collects material from RSS and web search, groups coverage of the sa
 Through the owner API, you can generate a draft with source links, edit and approve it, and publish it to Telegram.
 See [Publishing an approved draft](back/docs/development.md#publishing-an-approved-draft) for the API workflow.
 
-You can also set a weekly publication schedule for each channel. The default mode requires owner approval.
+Each channel can [prepare its first drafts automatically](back/docs/development.md#automatic-event-preparation)
+as materials are grouped into events. You can also set a weekly publication schedule for each channel.
+The default mode requires owner approval.
 Enable automatic publishing to include drafts that meet the channel's evidence policy.
 See [Scheduled Telegram publication](back/docs/development.md#scheduled-telegram-publication).
 

@@ -166,3 +166,10 @@ ALTER TABLE izvod.telegram_deliveries
 CREATE UNIQUE INDEX IF NOT EXISTS one_delivery_per_slot
     ON izvod.telegram_deliveries (channel_id, scheduled_local_minute)
     WHERE scheduled_local_minute IS NOT NULL;
+
+ALTER TABLE izvod.channels
+    ADD COLUMN IF NOT EXISTS auto_prepare boolean NOT NULL DEFAULT false;
+
+ALTER TABLE izvod.events
+    ADD COLUMN IF NOT EXISTS preparation_available_at timestamptz,
+    ADD COLUMN IF NOT EXISTS evidence_material_count bigint CHECK (evidence_material_count > 0);

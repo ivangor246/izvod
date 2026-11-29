@@ -200,6 +200,25 @@ pub async fn check_event(
     channel: i32,
     event: i64,
 ) -> Result<EventEvidence, EvidenceError> {
+    let checked = analyze_event(store, checker, channel, event).await?;
+    store
+        .save_evidence(channel, event, checked.total_materials, &checked.report)
+        .await
+        .map_err(EvidenceError::Storage)?
+        .ok_or(EvidenceError::MembershipChanged)
+}
+
+pub struct CheckedEvidence {
+    pub total_materials: i64,
+    pub report: EvidenceReport,
+}
+
+pub async fn analyze_event(
+    store: &(impl EvidenceStore + ModelSettingsStore),
+    checker: &impl EvidenceChecker,
+    channel: i32,
+    event: i64,
+) -> Result<CheckedEvidence, EvidenceError> {
     let sample = store
         .evidence_sample(channel, event)
         .await
@@ -219,11 +238,10 @@ pub async fn check_event(
     let report = analysis
         .into_report(citations, &model, checked_at)
         .map_err(EvidenceError::Model)?;
-    store
-        .save_evidence(channel, event, sample.total_materials, &report)
-        .await
-        .map_err(EvidenceError::Storage)?
-        .ok_or(EvidenceError::MembershipChanged)
+    Ok(CheckedEvidence {
+        total_materials: sample.total_materials,
+        report,
+    })
 }
 
 #[cfg(test)]

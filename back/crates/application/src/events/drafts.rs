@@ -126,6 +126,17 @@ pub async fn generate(
     event: i64,
     expected_version: i64,
 ) -> Result<DraftVersion, DraftError> {
+    let version = compose(store, writer, channel, event, expected_version).await?;
+    append(store, channel, event, version).await
+}
+
+pub async fn compose(
+    store: &(impl DraftStore + EvidenceStore + ModelSettingsStore),
+    writer: &impl DraftWriter,
+    channel: i32,
+    event: i64,
+    expected_version: i64,
+) -> Result<DraftVersion, DraftError> {
     let settings = store
         .draft_settings(channel, event)
         .await
@@ -154,7 +165,7 @@ pub async fn generate(
         .write(&model, &evidence, &format, body_limit)
         .await
         .map_err(DraftError::Model)?;
-    let version = DraftVersion {
+    Ok(DraftVersion {
         review_status: ReviewStatus::Pending,
         version: expected_version.checked_add(1).ok_or(DraftError::Conflict)?,
         draft: Draft {
@@ -168,8 +179,7 @@ pub async fn generate(
             generated_at: Timestamp::now(),
             edited_at: None,
         },
-    };
-    append(store, channel, event, version).await
+    })
 }
 
 async fn append(

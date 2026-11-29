@@ -106,6 +106,12 @@ pub(super) fn router(
                 .layer(Extension(automation_settings::Task::Classification)),
         )
         .route(
+            "/api/v1/channels/{id}/preparation-settings",
+            get(automation_settings::fetch)
+                .put(automation_settings::update)
+                .layer(Extension(automation_settings::Task::Preparation)),
+        )
+        .route(
             "/api/v1/channels/{id}/events/{event_id}/materials/{material_id}",
             put(events::attach),
         )

@@ -53,18 +53,7 @@ impl EvidenceStore for Postgres {
         if !lock_channel(&mut tx, channel).await? {
             return Ok(None);
         }
-        // Event membership is append-only; every attachment uses the same channel lock.
-        let updated = sqlx::query(
-            "UPDATE izvod.events SET evidence = $4 WHERE channel_id = $1 AND id = $2
-               AND (SELECT count(*) FROM izvod.materials WHERE channel_id = $1 AND event_id = $2) = $3",
-        )
-        .bind(channel)
-        .bind(event)
-        .bind(total)
-        .bind(Json(report))
-        .execute(&mut *tx)
-        .await?;
-        if updated.rows_affected() == 0 {
+        if !save_report_locked(&mut tx, channel, event, total, report).await? {
             return Ok(None);
         }
         let saved = read_evidence(&mut tx, channel, event).await?;
@@ -75,6 +64,28 @@ impl EvidenceStore for Postgres {
     async fn saved_evidence(&self, channel: i32, event: i64) -> Result<Option<EventEvidence>> {
         read_evidence(&mut *self.pool.acquire().await?, channel, event).await
     }
+}
+
+pub(super) async fn save_report_locked(
+    connection: &mut PgConnection,
+    channel: i32,
+    event: i64,
+    total: i64,
+    report: &EvidenceReport,
+) -> Result<bool> {
+    // Event membership is append-only; every attachment uses the same channel lock.
+    let updated = sqlx::query(
+        "UPDATE izvod.events SET evidence = $4, evidence_material_count = $3, preparation_available_at = NULL
+         WHERE channel_id = $1 AND id = $2
+           AND (SELECT count(*) FROM izvod.materials WHERE channel_id = $1 AND event_id = $2) = $3",
+    )
+    .bind(channel)
+    .bind(event)
+    .bind(total)
+    .bind(Json(report))
+    .execute(connection)
+    .await?;
+    Ok(updated.rows_affected() == 1)
 }
 
 pub(super) async fn read_evidence(

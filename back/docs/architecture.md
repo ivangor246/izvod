@@ -96,6 +96,12 @@ Each generated draft is an immutable event revision. Its evidence snapshot retai
 reason, material roles, and policy result at generation time. The server appends source URLs and counts them toward
 the channel's text limit. A later evidence check or format change leaves previous revisions available for review.
 
+Channel opt-in enables background preparation through the first draft. Each event leases one model call at a time.
+The report records how many materials belonged to the event when checked, including those outside the model sample.
+New membership triggers a fresh check before drafting. Report and draft writes validate the lease under the channel
+lock and use the same membership, format, evidence, and version checks as the owner API. Manual reports invalidate
+an outstanding lease. Any saved draft ends background preparation for the event.
+
 Owner review is the default. An edit creates a pending revision with its original evidence and source links.
 Only the latest revision accepts review decisions. Approval requires the reviewed evidence and format to be current.
 Historical decisions remain attached to the corresponding versions.

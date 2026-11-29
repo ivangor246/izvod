@@ -4,9 +4,11 @@ mod delivery;
 mod draft_fixture;
 mod drafts;
 mod evidence;
+mod preparation;
 mod scheduled;
 mod scheduled_delivery;
 
+pub use preparation::PreparationLease;
 pub use scheduled_delivery::SlotCheck;
 
 pub use scheduled::ClassificationLease;

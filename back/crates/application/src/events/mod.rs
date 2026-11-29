@@ -10,6 +10,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::model_settings::{ModelError, ModelSelection, ModelSettingsStore};
 
+pub enum PreparedEvent {
+    Evidence(evidence::CheckedEvidence),
+    Draft(Box<drafts::DraftVersion>),
+}
+
 pub struct EventMaterial {
     pub id: i64,
     pub title: Option<String>,

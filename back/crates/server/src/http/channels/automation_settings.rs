@@ -16,6 +16,7 @@ pub(super) enum Settings {
 pub(super) enum Task {
     Assessment,
     Classification,
+    Preparation,
 }
 
 pub(super) async fn fetch(
@@ -26,6 +27,7 @@ pub(super) async fn fetch(
     let enabled = match task {
         Task::Assessment => database.auto_assess(id).await,
         Task::Classification => database.auto_classify(id).await,
+        Task::Preparation => database.auto_prepare(id).await,
     };
     response(enabled)
 }
@@ -39,6 +41,7 @@ pub(super) async fn update(
     let saved = match task {
         Task::Assessment => database.set_auto_assess(id, enabled).await,
         Task::Classification => database.set_auto_classify(id, enabled).await,
+        Task::Preparation => database.set_auto_prepare(id, enabled).await,
     };
     response(saved)
 }
