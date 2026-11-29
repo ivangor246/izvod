@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
+use izvod_application::credentials::CredentialId;
 use izvod_application::search::{SearchError, SearchResult, WebSearch};
 use izvod_domain::web_url::WebUrl;
 use reqwest::header::{ACCEPT, HeaderValue};
@@ -10,7 +11,6 @@ use serde::Deserialize;
 
 use crate::postgres::CredentialStore;
 
-pub const CREDENTIAL_NAME: &str = "brave-search";
 const ENDPOINT: &str = "https://api.search.brave.com/res/v1/web/search";
 const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 
@@ -65,7 +65,7 @@ impl WebSearch for BraveSearch {
     async fn search(&self, topic: &str) -> Result<Vec<SearchResult>, SearchError> {
         let store = self.credentials.as_ref().ok_or(SearchError::NotConfigured)?;
         let key = store
-            .load(CREDENTIAL_NAME)
+            .load(CredentialId::BraveSearch)
             .await
             .map_err(SearchError::Storage)?
             .ok_or(SearchError::NotConfigured)?;

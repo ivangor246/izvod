@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
+use izvod_application::credentials::CredentialId;
 
 use super::Postgres;
-use crate::brave_search::CREDENTIAL_NAME;
 
 #[derive(sqlx::FromRow)]
 pub struct SearchLease {
@@ -26,7 +26,7 @@ impl Postgres {
              FROM due WHERE c.id = due.id
              RETURNING c.id AS channel_id, c.topic, c.search_lease_until::text AS expires_at",
         )
-        .bind(CREDENTIAL_NAME)
+        .bind(CredentialId::BraveSearch.as_str())
         .fetch_optional(&self.pool)
         .await
         .context("Could not claim a scheduled web search")

@@ -39,9 +39,9 @@ mod tests {
     use std::num::{NonZeroU8, NonZeroU32};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use izvod_adapters::brave_search::CREDENTIAL_NAME;
     use izvod_adapters::postgres::CredentialStore;
     use izvod_application::channels::{ChannelStore, CollectionSource};
+    use izvod_application::credentials::CredentialId;
     use izvod_application::materials::MaterialReader;
     use izvod_application::search::SearchResult;
     use izvod_domain::channels::{ChannelSettings, CollectionSchedule};
@@ -86,7 +86,9 @@ mod tests {
         db.update_collection_schedule(id, CollectionSource::WebSearch, hourly)
             .await?;
         assert!(!collect_next(&db, &fixture, &fixture).await?);
-        credentials.save(CREDENTIAL_NAME, "fixture-search-token".into()).await?;
+        credentials
+            .save(CredentialId::BraveSearch, "fixture-search-token".into())
+            .await?;
         let (first, second) = tokio::try_join!(
             collect_next(&db, &fixture, &fixture),
             collect_next(&db, &fixture, &fixture)
@@ -96,7 +98,7 @@ mod tests {
         assert_eq!(fixture.searches.load(Ordering::Relaxed), 1);
         let page = db.list_materials(id, None, NonZeroU8::MIN).await?.unwrap();
         assert_eq!(page[0].article_url, "https://news.example/space");
-        credentials.remove(CREDENTIAL_NAME).await?;
+        credentials.remove(CredentialId::BraveSearch).await?;
         Ok(())
     }
 }

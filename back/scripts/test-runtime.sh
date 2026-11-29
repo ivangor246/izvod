@@ -117,20 +117,27 @@ def request(method, url, status, payload=None, authenticated=True):
         if status in (200, 201):
             return json.load(response)
 
-credential = f"http://{host}/api/v1/integrations/brave-search/credential"
-key = {"api_key": "fixture-brave-key"}
-request("GET", credential, 401, authenticated=False)
-request("PUT", credential, 401, key, authenticated=False)
-request("DELETE", credential, 401, authenticated=False)
-assert request("GET", credential, 200) == {"configured": False}
-request("PUT", credential, 204, key)
-request("PUT", credential, 422, {"api_key": " "})
-assert request("GET", credential, 200) == {"configured": True}
-request("PUT", credential, 204, {"api_key": "replacement"})
-assert request("GET", credential, 200) == {"configured": True}
-request("DELETE", credential, 204)
-request("DELETE", credential, 204)
-assert request("GET", credential, 200) == {"configured": False}
+integrations_url = f"http://{host}/api/v1/integrations"
+providers = ["brave-search", "openai", "anthropic", "deepseek", "yandex"]
+for provider in providers:
+    credential = f"{integrations_url}/{provider}/credential"
+    key = {"api_key": f"fixture-{provider}-key"}
+    request("GET", credential, 401, authenticated=False)
+    request("PUT", credential, 401, key, authenticated=False)
+    request("DELETE", credential, 401, authenticated=False)
+    assert request("GET", credential, 200) == {"configured": False}
+    request("PUT", credential, 204, key)
+    request("PUT", credential, 422, {"api_key": " "})
+    assert request("GET", credential, 200) == {"configured": True}
+    request("PUT", credential, 204, {"api_key": f"replacement-{provider}"})
+
+for provider in providers:
+    credential = f"{integrations_url}/{provider}/credential"
+    assert request("GET", credential, 200) == {"configured": True}
+    request("DELETE", credential, 204)
+    request("DELETE", credential, 204)
+    assert request("GET", credential, 200) == {"configured": False}
+request("PUT", f"{integrations_url}/unknown/credential", 404, {"api_key": "fixture"})
 
 request("GET", channels_url, 401, authenticated=False)
 request("POST", channels_url, 401, {"name": "News", "topic": "Science"}, authenticated=False)
