@@ -17,6 +17,7 @@ See [Scheduled Telegram publication](back/docs/development.md#scheduled-telegram
 
 Use the web dashboard to create and edit channels. In each channel's publication settings, choose the post language,
 writing style, character limit, and whether scheduled posts require owner approval.
+Open **Materials** for a channel to import an article by URL or browse its collected articles, source links, and text.
 Choose **Schedule** to set weekly times in the channel's time zone. Save an empty schedule to turn off scheduled posts.
 After [setting the server master key](back/docs/development.md#integration-credentials), open **Integration keys**
 to manage the shared Telegram bot token, search key, and AI provider keys. Grant the bot posting rights in the target

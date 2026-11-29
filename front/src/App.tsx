@@ -3,6 +3,7 @@ import { ApiError, channels, signOut, type Channel } from './api'
 import { ChannelList } from './channels/ChannelList'
 import { IntegrationKeys } from './integrations/IntegrationKeys'
 import { ModelSettings } from './integrations/ModelSettings'
+import { MaterialsPage } from './materials/MaterialsPage'
 import { SignIn } from './SignIn'
 import { usePreferences, type Theme } from './preferences'
 import type { Language } from './copy'
@@ -16,6 +17,7 @@ export function App() {
   const [workspace, setWorkspace] = useState<Workspace>({ view: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [signingOut, setSigningOut] = useState(false)
+  const [route, setRoute] = useState(() => window.location.hash)
   const showSignIn = useCallback(() => setWorkspace({ view: 'signIn' }), [])
 
   function reload() {
@@ -38,6 +40,12 @@ export function App() {
     void open()
     return () => controller.abort()
   }, [attempt])
+
+  useEffect(() => {
+    const navigate = () => setRoute(window.location.hash)
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
 
   useEffect(() => {
     const restore = (event: PageTransitionEvent) => { if (event.persisted) reload() }
@@ -67,6 +75,8 @@ export function App() {
     }
   }
 
+  const selected = workspace.view === 'channels' &&
+    workspace.channels.find(channel => route === `#channels/${channel.id}/materials`)
   return (
     <div className="shell">
       <header className="masthead">
@@ -101,7 +111,8 @@ export function App() {
           <h1>{t.unavailable}</h1>
           <button className="secondary" onClick={reload}>{t.retry}</button>
         </main>}
-      {workspace.view === 'channels' &&
+      {selected && <MaterialsPage key={selected.id} channel={selected} t={t} onExpired={showSignIn} />}
+      {workspace.view === 'channels' && !selected &&
         <ChannelList channels={workspace.channels} t={t} onSaved={updateChannel} onReload={reload}
           onExpired={showSignIn} />}
     </div>

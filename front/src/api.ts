@@ -36,7 +36,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, options?: RequestInit) {
+export async function request(path: string, options?: RequestInit) {
   const response = await fetch(`/api/v1/${path}`, { cache: 'no-store', credentials: 'same-origin', ...options })
   if (!response.ok) throw new ApiError(response.status)
   return response

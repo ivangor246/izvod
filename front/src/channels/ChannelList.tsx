@@ -48,7 +48,7 @@ export function ChannelList({ channels, t, onSaved, onExpired, onReload }: Props
         ? <div className="empty"><h2>{t.empty}</h2><p>{t.emptyHelp}</p></div>
         : <table>
             <thead><tr>
-              <th scope="col">{t.channel}</th><th scope="col">{t.topic}</th><th scope="col">{t.publication}</th>
+              <th scope="col">{t.channel}</th><th scope="col">{t.topic}</th><th scope="col">{t.actions}</th>
             </tr></thead>
             <tbody>{channels.map(channel => (
               <tr key={channel.id}>
@@ -58,6 +58,8 @@ export function ChannelList({ channels, t, onSaved, onExpired, onReload }: Props
                 </th>
                 <td>{channel.topic}</td>
                 <td><div className="channel-actions">
+                  <a className="channel-link" href={`#channels/${channel.id}/materials`}
+                    aria-label={`${t.materials}: ${channel.name}`}>{t.materials}</a>
                   <button className="channel-link" aria-label={`${t.configure} · ${t.publication}: ${channel.name}`}
                     onClick={() => open({ kind: 'publication', channel })}>{t.configure}</button>
                   <button className="channel-link" aria-label={`${t.schedule}: ${channel.name}`}

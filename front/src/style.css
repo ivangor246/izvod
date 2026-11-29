@@ -116,6 +116,20 @@ figcaption a { text-decoration: underline; text-underline-offset: .2em; }
 .list-header .primary, .editor-actions .primary { width: auto; margin: 0; }
 .channel-link { text-align: start; text-decoration: underline; text-underline-offset: .2em; max-width: 100%; }
 .channel-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.materials-page h1 { margin-block: 1rem 2rem; overflow-wrap: anywhere; }
+.article-import { max-width: 45rem; margin-bottom: 2rem; }
+.import-fields { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.import-fields input { flex: 1 1 14rem; min-width: 0; background: var(--field); border: 1px solid var(--line);
+  padding: .65rem; }
+.import-fields .primary { width: auto; margin: 0; }
+.material-list { border-top: 1px solid var(--ink); margin-bottom: 1rem; }
+.material-list li { padding: .85rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.material-details { overflow-wrap: anywhere; }
+.material-details h3 { margin-top: 1rem; font-weight: 600; }
+.material-details dt { margin-top: .75rem; font-weight: 600; }
+.material-details details { margin-top: 1.25rem; }
+.material-details summary { cursor: pointer; }
+.material-details pre { margin-top: .5rem; white-space: pre-wrap; font-size: .875rem; }
 .schedule-row { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem 1rem; }
 .schedule-row label { flex: 1 1 8rem; min-width: 0; margin-bottom: 0; }
 .schedule-row select { display: block; width: 100%; min-height: 2.8rem; border: 1px solid var(--line); }

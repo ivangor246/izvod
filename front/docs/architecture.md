@@ -28,6 +28,10 @@ The model editor reads the deployment-wide selection on opening and uses the sav
 The owner can clear the selection or explicitly probe the saved model. Editing either field disables the probe
 until the form matches the saved selection again.
 
+The materials page uses a channel-specific URL fragment. It pages by material ID and reads full article bodies
+when the owner opens a record. Bodies are displayed as text, including any source markup.
+After an import, the owner can open the returned material, including a duplicate from an older page.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.
