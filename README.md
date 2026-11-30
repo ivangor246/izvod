@@ -21,6 +21,9 @@ writing style, character limit, and whether scheduled posts require owner approv
 Open **Materials** for a channel to import an article by URL or browse its collected articles, source links, and text.
 From **Materials**, open **RSS feeds** to subscribe to RSS or Atom feeds, preview entries, and collect articles.
 Use **RSS collection schedule** to set the interval in minutes. Leave it empty for manual collection.
+Open **Web search** from **Materials** to preview Brave Search results for the channel topic. **Search and collect**
+runs a fresh search and reports new articles, skipped duplicates, and failed URLs. Use **Web search schedule** to set
+a search interval independently of RSS.
 Open an article to read its saved assessment or ask the selected model to rate relevance, timeliness, and interest.
 Choose **Automatic assessment** on the materials page to include new and previously collected articles without ratings.
 Enable **Automatic grouping** on the same page to group assessed materials that qualify for the channel's current topic.

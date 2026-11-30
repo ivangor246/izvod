@@ -62,7 +62,12 @@ Refreshing after a lost response only reads saved state.
 
 The RSS page manages subscriptions for the channel selected in Materials. Opening a preview fetches live entries
 and renders feed markup as text. Collecting fetches the feed again and reports the number of new materials.
-The collection schedule stores a positive interval in minutes or an explicit null for manual collection.
+Web search uses the saved channel topic. Preview and collection each start a fresh search on explicit request.
+A collection reports inserted and skipped counts and individual failed URLs. After an interrupted collection, the
+owner can inspect Materials. The server skips already saved articles on retry.
+
+RSS and web search share an interval editor. It reads and writes the selected source's schedule using whole minutes
+or an explicit null for manual collection.
 
 ## Development
 

@@ -6,6 +6,7 @@ import { ChannelList } from './channels/ChannelList'
 import { IntegrationKeys } from './integrations/IntegrationKeys'
 import { ModelSettings } from './integrations/ModelSettings'
 import { MaterialsPage } from './materials/MaterialsPage'
+import { SearchPage } from './search/SearchPage'
 import { SignIn } from './SignIn'
 import { usePreferences, type Theme } from './preferences'
 import type { Language } from './copy'
@@ -77,7 +78,7 @@ export function App() {
     }
   }
 
-  const match = /^#channels\/(\d+)\/(materials|feeds|events(?:\/([1-9]\d*))?)$/.exec(route)
+  const match = /^#channels\/(\d+)\/(materials|feeds|search|events(?:\/([1-9]\d*))?)$/.exec(route)
   const selected = workspace.view === 'channels' &&
     workspace.channels.find(channel => String(channel.id) === match?.[1])
   return (
@@ -116,6 +117,8 @@ export function App() {
         </main>}
       {selected && match?.[2] === 'materials' &&
         <MaterialsPage key={selected.id} channel={selected} t={t} onExpired={showSignIn} />}
+      {selected && match?.[2] === 'search' &&
+        <SearchPage key={selected.id} channel={selected} t={t} onExpired={showSignIn} />}
       {selected && match?.[2] === 'feeds' &&
         <FeedsPage key={selected.id} channel={selected} t={t} onExpired={showSignIn} />}
       {selected && match?.[2].startsWith('events') &&

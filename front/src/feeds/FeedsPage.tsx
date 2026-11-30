@@ -3,7 +3,7 @@ import { ApiError, type Channel } from '../api'
 import { ReadResult } from '../components/ReadResult'
 import type { Messages } from '../copy'
 import { changeAuthority, collect, feeds, subscribe, unsubscribe, type Feed } from './api'
-import { CollectionSchedule } from './CollectionSchedule'
+import { CollectionSchedule } from '../channels/CollectionSchedule'
 import { FeedPreview } from './FeedPreview'
 
 interface Props {
@@ -14,23 +14,18 @@ interface Props {
 
 export function FeedsPage({ channel, t, onExpired }: Props) {
   const [revision, setRevision] = useState(0)
-  const [schedule, setSchedule] = useState(false)
-  const [saved, setSaved] = useState(false)
   const load = useCallback((signal: AbortSignal) => feeds(channel.id, signal), [channel.id])
   return (
     <main className="content materials-page">
       <a className="channel-link" href={`#channels/${channel.id}/materials`}>{t.materials} · {channel.name}</a>
       <div className="list-header">
         <h1>{t.sourceFeeds} · {channel.name}</h1>
-        <button className="secondary" onClick={() => { setSchedule(true); setSaved(false) }}>{t.rssSchedule}</button>
+        <CollectionSchedule source="rss" channel={channel} t={t} onExpired={onExpired} />
       </div>
-      {saved && <p role="status">{t.rssScheduleSaved}</p>}
       <ReadResult key={revision} load={load} onExpired={onExpired} labels={{
         loading: t.loadingFeed, failed: t.feedListFailed, missing: t.feedMissing, retry: t.retry,
       }}>{initial => <Subscriptions channel={channel} t={t} initial={initial} onExpired={onExpired}
         reload={() => setRevision(n => n + 1)} />}</ReadResult>
-      {schedule && <CollectionSchedule channel={channel} t={t} onExpired={onExpired} onClose={() => setSchedule(false)}
-        onSaved={() => { setSaved(true); setSchedule(false) }} />}
     </main>
   )
 }

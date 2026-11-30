@@ -46,6 +46,18 @@ export const copy = {
     rssIntervalHelp: 'Leave the interval empty for manual collection. A new feed can be collected immediately '
       + 'when a schedule is enabled.',
     rssScheduleSaved: 'RSS collection schedule saved.',
+    webSearch: 'Web search', previewSearch: 'Preview results', collectSearch: 'Search and collect',
+    searchHelp: 'Each action runs a fresh Brave Search for the channel topic. Preview shows the first page. '
+      + 'Collection downloads articles from that page and saves new materials.',
+    searching: 'Searching…', collectingSearch: 'Searching and downloading articles…',
+    searchEmpty: 'No results for this topic.', skippedMaterials: 'Duplicates skipped',
+    searchFailedUrls: 'Articles that could not be collected',
+    searchKeyMissing: 'Configure the server master key and the Brave Search key in Integration keys.',
+    searchUnavailable: 'Brave Search could not complete the request.', previewFailed: 'Could not load search results.',
+    searchChannelMissing: 'This channel is no longer available.', searchSchedule: 'Web search schedule',
+    searchScheduleSaved: 'Web search schedule saved.',
+    searchIntervalHelp: 'Each scheduled search collects articles for the channel topic. Leave the interval empty '
+      + 'for manual searches. The first scheduled search can start immediately.',
     materials: 'Materials', actions: 'Actions', articleUrl: 'Article URL', importArticle: 'Import article',
     importing: 'Importing…', noMaterials: 'No materials collected yet.', openMaterial: 'View material',
     previousPage: 'Previous page', nextPage: 'Next page', materialDetails: 'Material details',
@@ -233,6 +245,18 @@ export const copy = {
     rssIntervalHelp: 'Оставьте поле пустым для ручного сбора. При включённом расписании сбор новой ленты '
       + 'может начаться сразу.',
     rssScheduleSaved: 'Расписание сбора RSS сохранено.',
+    webSearch: 'Веб-поиск', previewSearch: 'Посмотреть результаты', collectSearch: 'Найти и собрать',
+    searchHelp: 'Каждая кнопка запускает новый запрос в Brave Search по теме канала. Предпросмотр показывает '
+      + 'первую страницу выдачи. При сборе сервер скачивает статьи с этой страницы и сохраняет новые материалы.',
+    searching: 'Ищем материалы…', collectingSearch: 'Ищем и загружаем статьи…',
+    searchEmpty: 'По этой теме ничего не найдено.', skippedMaterials: 'Пропущено дублей',
+    searchFailedUrls: 'Статьи, которые не удалось собрать',
+    searchKeyMissing: 'Проверьте мастер-ключ сервера и ключ Brave Search в разделе «Ключи интеграций».',
+    searchUnavailable: 'Brave Search не удалось выполнить запрос.', previewFailed: 'Не удалось загрузить выдачу.',
+    searchChannelMissing: 'Канал больше недоступен.', searchSchedule: 'Расписание веб-поиска',
+    searchScheduleSaved: 'Расписание веб-поиска сохранено.',
+    searchIntervalHelp: 'По расписанию сервер ищет и собирает статьи по теме канала. Оставьте поле пустым для '
+      + 'ручного поиска. Первый сбор по расписанию может начаться сразу.',
     materials: 'Материалы', actions: 'Действия', articleUrl: 'Ссылка на статью', importArticle: 'Импортировать',
     importing: 'Импортируем…', noMaterials: 'Материалов пока нет.', openMaterial: 'Открыть материал',
     previousPage: 'Предыдущая страница', nextPage: 'Следующая страница', materialDetails: 'Карточка материала',

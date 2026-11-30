@@ -34,6 +34,7 @@ export function MaterialsPage({ channel, t, onExpired }: Props) {
         <h1>{t.materials} · {channel.name}</h1>
         <div className="channel-actions">
           <a className="channel-link" href={`#channels/${channel.id}/feeds`}>{t.sourceFeeds}</a>
+          <a className="channel-link" href={`#channels/${channel.id}/search`}>{t.webSearch}</a>
           <AutomationSettings task="assessment" channel={channel} t={t} onExpired={onExpired} />
           <AutomationSettings task="classification" channel={channel} t={t} onExpired={onExpired} />
         </div>

@@ -101,12 +101,18 @@ export function savePublicationSettings(id: number, settings: PublicationUpdate)
   return putSettings(`channels/${id}/publication-settings`, settings)
 }
 
-export function collectionSchedule(id: number, signal: AbortSignal) {
-  return loadSettings<{ interval_minutes: number | null }>(`channels/${id}/collection-schedule`, signal)
+export type CollectionSource = 'rss' | 'search'
+
+function collectionSchedulePath(id: number, source: CollectionSource) {
+  return `channels/${id}/${source === 'rss' ? 'collection-schedule' : 'web-search/schedule'}`
 }
 
-export function saveCollectionSchedule(id: number, minutes: number | null) {
-  return putSettings(`channels/${id}/collection-schedule`, { interval_minutes: minutes })
+export function collectionSchedule(id: number, source: CollectionSource, signal: AbortSignal) {
+  return loadSettings<{ interval_minutes: number | null }>(collectionSchedulePath(id, source), signal)
+}
+
+export function saveCollectionSchedule(id: number, source: CollectionSource, minutes: number | null) {
+  return putSettings(collectionSchedulePath(id, source), { interval_minutes: minutes })
 }
 
 export function publicationSchedule(id: number, signal: AbortSignal) {
