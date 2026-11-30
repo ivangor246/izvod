@@ -4,7 +4,7 @@ Izvod (Извод) is an open-source, self-hosted tool for turning source materi
 
 The backend collects material from RSS, web search, and individual article links. It groups coverage of the same event
 and assesses the evidence.
-Through the owner API, you can generate a draft with source links, edit and approve it, and publish it to Telegram.
+In the dashboard, you can generate a draft with source links, edit and approve it, and publish it to Telegram.
 Use the [event list](back/docs/development.md#finding-events-for-review-and-delivery-reconciliation) to find pending
 drafts and unconfirmed sends. See [Publishing an approved draft](back/docs/development.md#publishing-an-approved-draft)
 for the publishing workflow.
@@ -27,6 +27,8 @@ Telegram deliveries. Each entry shows the latest draft and delivery status when 
 Open an event to read its evidence report or choose **Check evidence** to compare the claim with its sources.
 Choose **Open draft** to generate or edit a post, read earlier revisions, and approve or reject the version shown.
 Source links are included in the character limit and preserved when editing the body.
+Open **Telegram delivery** to publish the approved revision or read its receipt. For an unconfirmed attempt,
+inspect the recorded chat and enter the result there before retrying.
 Use **Evidence policy** in the channel list to set the source or score requirement for automatic publishing.
 Choose **Schedule** to set weekly times in the channel's time zone. Save an empty schedule to turn off scheduled posts.
 After [setting the server master key](back/docs/development.md#integration-credentials), open **Integration keys**

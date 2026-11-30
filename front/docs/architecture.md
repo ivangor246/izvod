@@ -52,6 +52,11 @@ version to the server. The editor preserves the citation footer from that revisi
 write, the owner can reload the latest draft and compare any local edit. Earlier revisions and their evidence
 snapshots are read-only.
 
+The delivery dialog reads the event's latest attempt. If a send is available, it shows the latest draft and the
+linked destination. Publishing submits the approved version on screen. An unconfirmed attempt refers to its
+recorded chat and revision even after relinking or editing. Recording an inspection submits the attempt ID.
+Refreshing after a lost response only reads saved state.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

@@ -1,6 +1,8 @@
 import { request } from './api'
 
-const integerTextFields = new Set(['id', 'event_id', 'material_id', 'origin_id', 'version'])
+const integerTextFields = new Set([
+  'id', 'event_id', 'material_id', 'origin_id', 'version', 'attempt_id', 'chat_id', 'bot_id', 'message_id',
+])
 const idArrays = new Set(['matching_event_ids', 'material_ids', 'authoritative_material_ids'])
 
 export async function editorialJson<T>(response: Response): Promise<T> {

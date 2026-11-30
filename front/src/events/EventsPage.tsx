@@ -4,6 +4,7 @@ import { ReadResult } from '../components/ReadResult'
 import type { Messages } from '../copy'
 import { eventDetails, eventPath, events, eventsPerPage, type EventQueue } from './api'
 import { EventEvidence } from './EventEvidence'
+import { DeliveryDialog } from './delivery/DeliveryDialog'
 import { DraftDialog } from './drafts/DraftDialog'
 import { EventMaterials } from './EventMaterials'
 
@@ -62,15 +63,20 @@ export function EventsPage({ channel, id, t, onExpired }: Props) {
 }
 
 function EventDetails({ channel, id, t, onExpired }: Props & { id: string }) {
-  const [draftOpen, setDraftOpen] = useState(false)
+  const [dialog, setDialog] = useState<'draft' | 'delivery'>()
   const [revision, setRevision] = useState(0)
   const load = useCallback((signal: AbortSignal) => eventDetails(channel.id, id, signal), [channel.id, id])
   return (
     <ReadResult key={revision} load={load} onExpired={onExpired} labels={eventLabels(t)}>{event => (
       <>
-        <button className="secondary" onClick={() => setDraftOpen(true)}>{t.openDraft}</button>
-        {draftOpen && <DraftDialog channel={channel.id} id={id} t={t} onExpired={onExpired}
-          onClose={() => setDraftOpen(false)} />}
+        <div className="channel-actions">
+          <button className="secondary" onClick={() => setDialog('draft')}>{t.openDraft}</button>
+          <button className="secondary" onClick={() => setDialog('delivery')}>{t.telegramDelivery}</button>
+        </div>
+        {dialog === 'delivery' && <DeliveryDialog channel={channel.id} event={id} t={t} onExpired={onExpired}
+          onClose={() => setDialog(undefined)} />}
+        {dialog === 'draft' && <DraftDialog channel={channel.id} id={id} t={t} onExpired={onExpired}
+          onClose={() => setDialog(undefined)} />}
         <EventMaterials channel={channel.id} ids={event.material_ids} t={t} onExpired={onExpired} />
         <EventEvidence channel={channel.id} id={id} t={t} onExpired={onExpired}
           onReload={() => setRevision(n => n + 1)} />

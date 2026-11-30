@@ -130,6 +130,9 @@ figcaption a { text-decoration: underline; text-underline-offset: .2em; }
 .material-details details { margin-top: 1.25rem; }
 .material-details summary { cursor: pointer; }
 .material-details pre { margin-top: .5rem; white-space: pre-wrap; font-size: .875rem; }
+.delivery-actions { display: grid; gap: .8rem; margin-block: 1rem; overflow-wrap: anywhere; }
+.delivery-actions summary { cursor: pointer; }
+.delivery-actions form button { margin-top: .75rem; }
 .draft-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: .75rem; }
 .draft-controls { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
 .draft-controls label, .draft-controls p { width: 100%; }

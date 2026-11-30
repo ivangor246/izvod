@@ -1,3 +1,4 @@
+import type { Delivery } from './delivery/api'
 import type { DraftSummary } from './drafts/api'
 import { readEditorial } from '../editorialApi'
 
@@ -8,7 +9,7 @@ interface EventSummary {
   title: string
   material_count: number
   draft: DraftSummary | null
-  delivery: { version: string; state: 'unconfirmed' | 'sent' | 'not_sent' } | null
+  delivery: Pick<Delivery, 'version' | 'state'> | null
 }
 
 export const eventsPerPage = 20
