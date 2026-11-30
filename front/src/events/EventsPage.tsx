@@ -3,7 +3,8 @@ import type { Channel } from '../api'
 import { AutomationSettings } from '../channels/AutomationSettings'
 import { ReadResult } from '../components/ReadResult'
 import type { Messages } from '../copy'
-import { eventDetails, eventPath, events, eventsPerPage, type EventQueue } from './api'
+import { eventDetails, eventPath, type EventQueue } from './api'
+import { EventList, eventLabels } from './EventList'
 import { EventEvidence } from './EventEvidence'
 import { DeliveryDialog } from './delivery/DeliveryDialog'
 import { DraftDialog } from './drafts/DraftDialog'
@@ -19,9 +20,6 @@ interface Props {
 export function EventsPage({ channel, id, t, onExpired }: Props) {
   const [queue, setQueue] = useState<EventQueue>('')
   const [cursors, setCursors] = useState<string[]>([])
-  const before = cursors.at(-1)
-  const list = useCallback((signal: AbortSignal) => events(channel.id, queue, before, signal),
-    [channel.id, queue, before])
 
   return (
     <main className="content materials-page">
@@ -42,25 +40,15 @@ export function EventsPage({ channel, id, t, onExpired }: Props) {
             <option value="unconfirmed">{t.unconfirmedQueue}</option>
           </select>
         </label>
-        <ReadResult key={`${queue}/${before ?? ''}`} labels={eventLabels(t)}
-          load={list} onExpired={onExpired}>{items => (
+        <EventList channel={channel.id} queue={queue} cursors={cursors} onPage={setCursors}
+          t={t} onExpired={onExpired}>{item => (
           <>
-            {items.length === 0 ? <p className="empty">{queue ? t.emptyQueue : t.noEvents}</p> :
-              <ul className="material-list">{items.slice(0, eventsPerPage).map(item => (
-                <li key={item.id}>
-                  <a className="channel-link" href={eventPath(channel.id, item.id)}>{item.title}</a>
-                  <p className="field-help">{t.materials} · {item.material_count}</p>
-                  {item.draft && <p>{t.draft} v{item.draft.version} · {t[item.draft.review_status]}</p>}
-                  {item.delivery && <p>{t.telegram} v{item.delivery.version} · {t[item.delivery.state]}</p>}
-                </li>
-              ))}</ul>}
-            {items.length > eventsPerPage && <button className="secondary"
-              onClick={() => setCursors([...cursors, items[eventsPerPage - 1].id])}>{t.nextPage}</button>}
+            <a className="channel-link" href={eventPath(channel.id, item.id)}>{item.title}</a>
+            <p className="field-help">{t.materials} · {item.material_count}</p>
+            {item.draft && <p>{t.draft} v{item.draft.version} · {t[item.draft.review_status]}</p>}
+            {item.delivery && <p>{t.telegram} v{item.delivery.version} · {t[item.delivery.state]}</p>}
           </>
-        )}</ReadResult>
-        {before && <button className="secondary" onClick={() => setCursors(cursors.slice(0, -1))}>
-          {t.previousPage}
-        </button>}
+        )}</EventList>
       </>}
     </main>
   )
@@ -87,8 +75,4 @@ function EventDetails({ channel, id, t, onExpired }: Props & { id: string }) {
       </>
     )}</ReadResult>
   )
-}
-
-function eventLabels(t: Messages) {
-  return { loading: t.loadingEvents, missing: t.eventMissing, failed: t.eventsFailed, retry: t.retry }
 }

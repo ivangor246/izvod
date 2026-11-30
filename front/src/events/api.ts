@@ -4,7 +4,7 @@ import { readEditorial } from '../editorialApi'
 
 export type EventQueue = '' | 'review' | 'unconfirmed'
 
-interface EventSummary {
+export interface EventSummary {
   id: string
   title: string
   material_count: number

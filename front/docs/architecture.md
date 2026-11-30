@@ -41,6 +41,8 @@ preparation of the first draft. Each switch reads and writes only its own channe
 
 Manual classification and owner assignments reload the material and its list page. A conflict triggers a read of the
 stored membership and candidates. Expanding a candidate loads its latest member as a representative source.
+An unassigned material also offers the full channel event list. The picker loads pages on demand, and
+expanding an event loads its representative article. Manual attachment and singleton creation skip model inference.
 The event review filter stays active across pages and uses its own pagination cursor.
 
 Batch selection stays with the materials page across filters and pagination. The editor starts with one group per

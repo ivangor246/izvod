@@ -120,3 +120,81 @@ test('empty conflict allows comparison again and a unique match is displayed', a
   await expect(page.getByRole('button', { name: 'Material #42' })).toBeVisible()
   expect(calls).toBe(2)
 })
+
+test('owner inspects an older event before assigning an unclassified article', async ({ page }) => {
+  const cursor = 9007199254740997n
+  const older = cursor - 1n
+  const pages: (string | null)[] = []
+  let writes = 0
+  let inspections = 0
+  const comparisons: string[] = []
+  page.on('request', request => {
+    if (request.url().endsWith('/classify')) comparisons.push(request.url())
+  })
+  await page.route(collection + '?*', route => route.fulfill({ json: [item] }))
+  await page.route(collection + '/42', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify(item).replace('"event_id":null',
+      '"event_id":' + (writes ? older : 'null')),
+  }))
+  await page.route(channel + '/events?*', route => {
+    const query = new URL(route.request().url()).searchParams
+    expect(query.get('limit')).toBe('21')
+    expect(query.has('queue')).toBe(false)
+    const before = query.get('before_id')
+    pages.push(before)
+    const ids = before ? [older] : Array.from({ length: 21 }, (_, i) => cursor + BigInt(19 - i))
+    const rows = ids.map(id => `{"id":${id},"title":"${id === older ? 'Archive' : 'Survey'}","material_count":1}`)
+    return route.fulfill({ contentType: 'application/json', body: '[' + rows.join(',') + ']' })
+  })
+  await page.route(channel + '/events/' + older, route => {
+    inspections++
+    return route.fulfill({ contentType: 'application/json', body: `{"id":${older},"material_ids":[99]}` })
+  })
+  await page.route(collection + '/99', route => route.fulfill({ json: { ...item, id: 99, title: 'Earlier report' } }))
+  await page.route(channel + '/events/' + older + '/materials/42', route => {
+    expect(route.request().method()).toBe('PUT')
+    writes++
+    return route.fulfill({ contentType: 'application/json', body: `{"event_id":${older}}` })
+  })
+
+  await page.goto('/#channels/7/materials')
+  await page.getByRole('button', { name: 'Survey' }).click()
+  const dialog = page.getByRole('dialog')
+  const picker = dialog.getByRole('button', { name: 'Choose an existing event' })
+  await expect(picker).toBeVisible()
+  expect(pages).toEqual([])
+  await picker.click()
+  await dialog.getByRole('button', { name: 'Next page' }).click()
+  const archived = dialog.getByText('Archive #' + older, { exact: true })
+  await expect(archived).toBeVisible()
+  expect(pages).toEqual([null, String(cursor)])
+  expect(inspections).toBe(0)
+  await archived.click()
+  await expect(dialog.getByText('Earlier report')).toBeVisible()
+  expect(writes).toBe(0)
+  await dialog.getByRole('button', { name: 'Assign to this event' }).click()
+  const saved = dialog.getByRole('link', { name: 'Event #' + older })
+  await expect(saved).toHaveAttribute('href', '#channels/7/events/' + older)
+  await expect(picker).toHaveCount(0)
+  expect(writes).toBe(1)
+  expect(comparisons).toEqual([])
+})
+
+test('direct event creation reloads an assignment saved concurrently', async ({ page }) => {
+  let writes = 0
+  await page.route(collection + '?*', route => route.fulfill({ json: [item] }))
+  await page.route(collection + '/42', route => route.fulfill({ json: { ...item, event_id: writes ? 71 : null } }))
+  await page.route(channel + '/events', route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ groups: [[42]] })
+    writes++
+    return route.fulfill({ status: 409 })
+  })
+  await page.goto('/#channels/7/materials')
+  await page.getByRole('button', { name: 'Survey' }).click()
+  const create = page.getByRole('button', { name: 'Create separate event' })
+  await create.click()
+  await expect(page.getByRole('link', { name: 'Event #71' })).toHaveAttribute('href', '#channels/7/events/71')
+  await expect(create).toHaveCount(0)
+  expect(writes).toBe(1)
+})

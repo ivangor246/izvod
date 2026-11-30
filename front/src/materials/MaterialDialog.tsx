@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import type { Messages } from '../copy'
 import { EditorDialog } from '../components/EditorDialog'
 import { MaterialArticle } from './MaterialArticle'
-import { EventAssignment } from './EventAssignment'
+import { EventAssignment, type AssignmentConflict } from './EventAssignment'
 import { Assessment } from './Assessment'
 import { materialDetails } from './api'
 import { MaterialRead } from './MaterialRead'
@@ -19,9 +19,9 @@ interface Props {
 export function MaterialDialog({ channel, id, t, onClose, onChanged, onExpired }: Props) {
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
-  const [conflict, setConflict] = useState(false)
+  const [conflict, setConflict] = useState<AssignmentConflict>()
 
-  function reload(conflicted = false) {
+  function reload(conflicted?: AssignmentConflict) {
     setConflict(conflicted)
     setRevision(n => n + 1)
     onChanged()
