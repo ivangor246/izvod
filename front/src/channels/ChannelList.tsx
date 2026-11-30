@@ -2,12 +2,14 @@ import { useState } from 'react'
 import type { Channel } from '../api'
 import type { Messages } from '../copy'
 import { eventPath } from '../events/api'
+import { EvidencePolicyEditor } from './EvidencePolicyEditor'
 import { ChannelEditor } from './ChannelEditor'
 import { PublicationEditor } from './PublicationEditor'
 import { ScheduleEditor } from './ScheduleEditor'
 import { TelegramEditor } from './TelegramEditor'
 
 const settingsEditors = {
+  evidence: { component: EvidencePolicyEditor, notice: 'policySaved' },
   publication: { component: PublicationEditor, notice: 'settingsSaved' },
   schedule: { component: ScheduleEditor, notice: 'scheduleSaved' },
   telegram: { component: TelegramEditor, notice: 'destinationSaved' },
@@ -65,6 +67,8 @@ export function ChannelList({ channels, t, onSaved, onExpired, onReload }: Props
                     aria-label={`${t.events}: ${channel.name}`}>{t.events}</a>
                   <button className="channel-link" aria-label={`${t.configure} · ${t.publication}: ${channel.name}`}
                     onClick={() => open({ kind: 'publication', channel })}>{t.configure}</button>
+                  <button className="channel-link" aria-label={`${t.evidencePolicy}: ${channel.name}`}
+                    onClick={() => open({ kind: 'evidence', channel })}>{t.evidencePolicy}</button>
                   <button className="channel-link" aria-label={`${t.schedule}: ${channel.name}`}
                     onClick={() => open({ kind: 'schedule', channel })}>{t.schedule}</button>
                   <button className="channel-link" aria-label={`${t.telegram}: ${channel.name}`}

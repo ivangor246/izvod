@@ -1,5 +1,8 @@
 import { request } from './api'
 
+const idFields = new Set(['id', 'event_id', 'material_id', 'origin_id'])
+const idArrays = new Set(['matching_event_ids', 'material_ids', 'authoritative_material_ids'])
+
 export async function editorialJson<T>(response: Response): Promise<T> {
   // Preserve the source digits before converting ID fields and ID arrays to strings.
   return JSON.parse(await response.text(), (key, value, context?: { source?: string }) => {
@@ -7,8 +10,8 @@ export async function editorialJson<T>(response: Response): Promise<T> {
       if (context?.source) return context.source
       throw new Error('ID exceeds browser integer precision')
     }
-    if ((key === 'id' || key === 'event_id') && typeof value === 'number') return String(value)
-    if (key === 'matching_event_ids' || key === 'material_ids') return value.map(String)
+    if (idFields.has(key) && typeof value === 'number') return String(value)
+    if (idArrays.has(key)) return value.map(String)
     return value
   })
 }

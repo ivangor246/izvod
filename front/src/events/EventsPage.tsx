@@ -3,6 +3,7 @@ import type { Channel } from '../api'
 import { ReadResult } from '../components/ReadResult'
 import type { Messages } from '../copy'
 import { eventDetails, eventPath, events, eventsPerPage, type EventQueue } from './api'
+import { EventEvidence } from './EventEvidence'
 import { EventMaterials } from './EventMaterials'
 
 interface Props {
@@ -60,11 +61,16 @@ export function EventsPage({ channel, id, t, onExpired }: Props) {
 }
 
 function EventDetails({ channel, id, t, onExpired }: Props & { id: string }) {
+  const [revision, setRevision] = useState(0)
   const load = useCallback((signal: AbortSignal) => eventDetails(channel.id, id, signal), [channel.id, id])
   return (
-    <ReadResult load={load} onExpired={onExpired} labels={eventLabels(t)}>{event =>
-      <EventMaterials channel={channel.id} ids={event.material_ids} t={t} onExpired={onExpired} />
-    }</ReadResult>
+    <ReadResult key={revision} load={load} onExpired={onExpired} labels={eventLabels(t)}>{event => (
+      <>
+        <EventMaterials channel={channel.id} ids={event.material_ids} t={t} onExpired={onExpired} />
+        <EventEvidence channel={channel.id} id={id} t={t} onExpired={onExpired}
+          onReload={() => setRevision(n => n + 1)} />
+      </>
+    )}</ReadResult>
   )
 }
 

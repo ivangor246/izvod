@@ -71,6 +71,18 @@ function putSettings(path: string, settings: object, timeoutMs = 15_000) {
   })
 }
 
+export type EvidencePolicy =
+  | { mode: 'primary_or_corroborated' | 'two_independent_sources' }
+  | { mode: 'minimum_score'; percent: number }
+
+export function evidencePolicy(id: number, signal: AbortSignal) {
+  return loadSettings<EvidencePolicy>(`channels/${id}/evidence-policy`, signal)
+}
+
+export function saveEvidencePolicy(id: number, policy: EvidencePolicy) {
+  return putSettings(`channels/${id}/evidence-policy`, policy)
+}
+
 export function assessmentSettings(id: number, signal: AbortSignal) {
   return loadSettings<{ enabled: boolean }>(`channels/${id}/assessment-settings`, signal)
 }

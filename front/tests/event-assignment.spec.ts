@@ -114,6 +114,7 @@ test('empty conflict allows comparison again and a unique match is displayed', a
   const link = page.getByRole('link', { name: 'Event #11' })
   await expect(link).toHaveAttribute('href', '#channels/7/events/11')
   await expect(classify).toHaveCount(0)
+  await page.route(channel + '/events/*/evidence', route => route.fulfill({ status: 404 }))
   await page.route(channel + '/events/11', route => route.fulfill({ json: { id: 11, material_ids: [42] } }))
   await link.click()
   await expect(page.getByRole('button', { name: 'Material #42' })).toBeVisible()

@@ -24,6 +24,8 @@ Choose **Find matching event** in a material's details to classify it. Use **Nee
 matches, inspect the latest article from each suggested event, and assign the material or create a separate event.
 Open **Events** to browse grouped articles and their sources. Filter by drafts awaiting review or by unconfirmed
 Telegram deliveries. Each entry shows the latest draft and delivery status when available.
+Open an event to read its evidence report or choose **Check evidence** to compare the claim with its sources.
+Use **Evidence policy** in the channel list to set the source or score requirement for automatic publishing.
 Choose **Schedule** to set weekly times in the channel's time zone. Save an empty schedule to turn off scheduled posts.
 After [setting the server master key](back/docs/development.md#integration-credentials), open **Integration keys**
 to manage the shared Telegram bot token, search key, and AI provider keys. Grant the bot posting rights in the target

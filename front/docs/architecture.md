@@ -43,6 +43,10 @@ The event review filter stays active across pages and uses its own pagination cu
 Each channel has a list of events and a direct link to each event. Opening an event reads its member IDs.
 Expanding a member fetches that article. Returning to the list in the same channel restores its filter and cursor.
 
+Opening an event also reads its saved evidence. Only an explicit check calls the model. The report displays the
+server's coverage and policy result alongside the cited sources and their reporting origins. After an unconfirmed
+check, reloading reads the event and report again. The channel's evidence policy is edited from the channel list.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

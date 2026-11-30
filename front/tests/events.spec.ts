@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('filtered events keep the cursor when returning from a source inspection', async ({ page }) => {
+  await page.route(channel + '/events/*/evidence', route => route.fulfill({ status: 404 }))
   const cursors: (string | null)[] = []
   let articleReads = 0
   await page.route(channel + '/events?*', route => {
