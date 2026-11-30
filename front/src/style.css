@@ -130,6 +130,9 @@ figcaption a { text-decoration: underline; text-underline-offset: .2em; }
 .material-details details { margin-top: 1.25rem; }
 .material-details summary { cursor: pointer; }
 .material-details pre { margin-top: .5rem; white-space: pre-wrap; font-size: .875rem; }
+.draft-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: .75rem; }
+.draft-controls { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
+.draft-controls label, .draft-controls p { width: 100%; }
 .event-evidence { margin-block: 2rem; max-width: 56rem; }
 .event-evidence > p, .event-evidence > button { margin-top: .75rem; }
 .material-assessment, .material-assignment { margin-top: 1.25rem; border-top: 1px solid var(--line); }

@@ -25,6 +25,8 @@ matches, inspect the latest article from each suggested event, and assign the ma
 Open **Events** to browse grouped articles and their sources. Filter by drafts awaiting review or by unconfirmed
 Telegram deliveries. Each entry shows the latest draft and delivery status when available.
 Open an event to read its evidence report or choose **Check evidence** to compare the claim with its sources.
+Choose **Open draft** to generate or edit a post, read earlier revisions, and approve or reject the version shown.
+Source links are included in the character limit and preserved when editing the body.
 Use **Evidence policy** in the channel list to set the source or score requirement for automatic publishing.
 Choose **Schedule** to set weekly times in the channel's time zone. Save an empty schedule to turn off scheduled posts.
 After [setting the server master key](back/docs/development.md#integration-credentials), open **Integration keys**

@@ -1,3 +1,4 @@
+import type { DraftSummary } from './drafts/api'
 import { readEditorial } from '../editorialApi'
 
 export type EventQueue = '' | 'review' | 'unconfirmed'
@@ -6,8 +7,8 @@ interface EventSummary {
   id: string
   title: string
   material_count: number
-  draft: { version: number; review_status: 'pending' | 'approved' | 'rejected' } | null
-  delivery: { version: number; state: 'unconfirmed' | 'sent' | 'not_sent' } | null
+  draft: DraftSummary | null
+  delivery: { version: string; state: 'unconfirmed' | 'sent' | 'not_sent' } | null
 }
 
 export const eventsPerPage = 20

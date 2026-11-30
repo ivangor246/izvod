@@ -47,6 +47,11 @@ Opening an event also reads its saved evidence. Only an explicit check calls the
 server's coverage and policy result alongside the cited sources and their reporting origins. After an unconfirmed
 check, reloading reads the event and report again. The channel's evidence policy is edited from the channel list.
 
+The event’s draft dialog reads the latest revision on opening. Generating, editing and reviewing send the displayed
+version to the server. The editor preserves the citation footer from that revision. After a conflict or interrupted
+write, the owner can reload the latest draft and compare any local edit. Earlier revisions and their evidence
+snapshots are read-only.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.
