@@ -83,12 +83,14 @@ export function saveEvidencePolicy(id: number, policy: EvidencePolicy) {
   return putSettings(`channels/${id}/evidence-policy`, policy)
 }
 
-export function assessmentSettings(id: number, signal: AbortSignal) {
-  return loadSettings<{ enabled: boolean }>(`channels/${id}/assessment-settings`, signal)
+export type AutomationTask = 'assessment' | 'classification' | 'preparation'
+
+export function automationSettings(id: number, task: AutomationTask, signal: AbortSignal) {
+  return loadSettings<{ enabled: boolean }>(`channels/${id}/${task}-settings`, signal)
 }
 
-export function saveAssessmentSettings(id: number, enabled: boolean) {
-  return putSettings(`channels/${id}/assessment-settings`, { enabled })
+export function saveAutomationSettings(id: number, task: AutomationTask, enabled: boolean) {
+  return putSettings(`channels/${id}/${task}-settings`, { enabled })
 }
 
 export function publicationSettings(id: number, signal: AbortSignal) {

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { Channel } from '../api'
+import { AutomationSettings } from '../channels/AutomationSettings'
 import { ReadResult } from '../components/ReadResult'
 import type { Messages } from '../copy'
 import { eventDetails, eventPath, events, eventsPerPage, type EventQueue } from './api'
@@ -30,7 +31,10 @@ export function EventsPage({ channel, id, t, onExpired }: Props) {
         <EventDetails key={id} channel={channel} id={id} t={t} onExpired={onExpired} />
       </> : <>
         <a className="channel-link" href="#channels">{t.channels}</a>
-        <h1>{t.events} · {channel.name}</h1>
+        <div className="list-header">
+          <h1>{t.events} · {channel.name}</h1>
+          <AutomationSettings task="preparation" channel={channel} t={t} onExpired={onExpired} />
+        </div>
         <label className="integration-picker">{t.eventQueue}
           <select value={queue} onChange={e => { setQueue(e.target.value as EventQueue); setCursors([]) }}>
             <option value="">{t.allEvents}</option>

@@ -116,9 +116,25 @@ export const copy = {
     relevance: 'Relevance to topic', timeliness: 'Timeliness', interest: 'Interest', assessedAt: 'Assessed',
     assessmentTopic: 'Topic at assessment',
     ratings: { low: 'Low', medium: 'Medium', high: 'High', unknown: 'Unknown' },
-    autoAssess: 'Automatic assessment', enableAssessment: 'Assess materials automatically',
-    autoAssessHelp: 'Includes existing and new materials without an assessment. Each request can use provider quota.',
-    assessmentSettingsSaved: 'Automatic assessment settings saved.',
+    automation: {
+      assessment: {
+        title: 'Automatic assessment', enable: 'Assess materials automatically',
+        help: 'Includes existing and new materials without an assessment. Each request can use provider quota.',
+        saved: 'Automatic assessment settings saved.',
+      },
+      classification: {
+        title: 'Automatic grouping', enable: 'Group assessed materials into events',
+        help: 'Includes unassigned materials rated medium or high on all three criteria for the current topic. '
+          + 'Review ambiguous matches under “Needs event review”.',
+        saved: 'Automatic grouping settings saved.',
+      },
+      preparation: {
+        title: 'Automatic draft preparation', enable: 'Prepare first drafts automatically',
+        help: 'For events without a draft, the selected model checks the evidence and prepares a first draft when '
+          + 'a source supports the claim. Delivery follows the channel’s publication settings.',
+        saved: 'Draft preparation settings saved.',
+      },
+    },
     integrationKeys: 'Integration keys', integration: 'Integration', close: 'Close',
     aiModel: 'AI model', modelScope: 'This selection applies to all channels.',
     provider: 'Provider', chooseProvider: 'Choose a provider', modelId: 'Model ID',
@@ -271,9 +287,25 @@ export const copy = {
     relevance: 'Соответствие теме', timeliness: 'Актуальность', interest: 'Интерес', assessedAt: 'Дата оценки',
     assessmentTopic: 'Тема на момент оценки',
     ratings: { low: 'Низкая', medium: 'Средняя', high: 'Высокая', unknown: 'Нет данных' },
-    autoAssess: 'Автоматическая оценка', enableAssessment: 'Оценивать материалы автоматически',
-    autoAssessHelp: 'Включает старые и новые материалы без оценки. Каждый запрос может расходовать квоту провайдера.',
-    assessmentSettingsSaved: 'Настройки автоматической оценки сохранены.',
+    automation: {
+      assessment: {
+        title: 'Автоматическая оценка', enable: 'Оценивать материалы автоматически',
+        help: 'Включает старые и новые материалы без оценки. Каждый запрос может расходовать квоту провайдера.',
+        saved: 'Настройки автоматической оценки сохранены.',
+      },
+      classification: {
+        title: 'Автоматическая группировка', enable: 'Распределять оценённые материалы по событиям',
+        help: 'Учитываются материалы без события со средней или высокой оценкой по всем трём критериям '
+          + 'для текущей темы. Неоднозначные совпадения видны по фильтру «Требуют разбора».',
+        saved: 'Настройки автоматической группировки сохранены.',
+      },
+      preparation: {
+        title: 'Автоподготовка черновиков', enable: 'Автоматически готовить первые черновики',
+        help: 'Для событий без черновика выбранная модель проверяет источники и готовит первый текст, если '
+          + 'хотя бы один источник подтверждает утверждение. Отправка зависит от настроек публикации канала.',
+        saved: 'Настройки подготовки черновиков сохранены.',
+      },
+    },
     integrationKeys: 'Ключи интеграций', integration: 'Интеграция', close: 'Закрыть',
     aiModel: 'ИИ-модель', modelScope: 'Выбранная модель используется для всех каналов.',
     provider: 'Провайдер', chooseProvider: 'Выберите провайдера', modelId: 'Идентификатор модели',

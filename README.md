@@ -9,8 +9,9 @@ Use the [event list](back/docs/development.md#finding-events-for-review-and-deli
 drafts and unconfirmed sends. See [Publishing an approved draft](back/docs/development.md#publishing-an-approved-draft)
 for the publishing workflow.
 
-Each channel can [prepare its first drafts automatically](back/docs/development.md#automatic-event-preparation)
-as materials are grouped into events. You can also set a weekly publication schedule for each channel.
+On a channel's **Events** page, enable **Automatic draft preparation** to
+[prepare its first drafts](back/docs/development.md#automatic-event-preparation) from supporting sources.
+You can also set a weekly publication schedule for each channel.
 The default mode requires owner approval.
 Enable automatic publishing to include drafts that meet the channel's evidence policy.
 See [Scheduled Telegram publication](back/docs/development.md#scheduled-telegram-publication).
@@ -20,6 +21,7 @@ writing style, character limit, and whether scheduled posts require owner approv
 Open **Materials** for a channel to import an article by URL or browse its collected articles, source links, and text.
 Open an article to read its saved assessment or ask the selected model to rate relevance, timeliness, and interest.
 Choose **Automatic assessment** on the materials page to include new and previously collected articles without ratings.
+Enable **Automatic grouping** on the same page to group assessed materials that qualify for the channel's current topic.
 Choose **Find matching event** in a material's details to classify it. Use **Needs event review** to find ambiguous
 matches, inspect the latest article from each suggested event, and assign the material or create a separate event.
 Open **Events** to browse grouped articles and their sources. Filter by drafts awaiting review or by unconfirmed
