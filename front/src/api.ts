@@ -101,6 +101,14 @@ export function savePublicationSettings(id: number, settings: PublicationUpdate)
   return putSettings(`channels/${id}/publication-settings`, settings)
 }
 
+export function collectionSchedule(id: number, signal: AbortSignal) {
+  return loadSettings<{ interval_minutes: number | null }>(`channels/${id}/collection-schedule`, signal)
+}
+
+export function saveCollectionSchedule(id: number, minutes: number | null) {
+  return putSettings(`channels/${id}/collection-schedule`, { interval_minutes: minutes })
+}
+
 export function publicationSchedule(id: number, signal: AbortSignal) {
   return loadSettings<PublicationSchedule>(`channels/${id}/publication-schedule`, signal)
 }

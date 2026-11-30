@@ -60,6 +60,10 @@ linked destination. Publishing submits the approved version on screen. An unconf
 recorded chat and revision even after relinking or editing. Recording an inspection submits the attempt ID.
 Refreshing after a lost response only reads saved state.
 
+The RSS page manages subscriptions for the channel selected in Materials. Opening a preview fetches live entries
+and renders feed markup as text. Collecting fetches the feed again and reports the number of new materials.
+The collection schedule stores a positive interval in minutes or an explicit null for manual collection.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

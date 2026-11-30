@@ -19,6 +19,8 @@ See [Scheduled Telegram publication](back/docs/development.md#scheduled-telegram
 Use the web dashboard to create and edit channels. In each channel's publication settings, choose the post language,
 writing style, character limit, and whether scheduled posts require owner approval.
 Open **Materials** for a channel to import an article by URL or browse its collected articles, source links, and text.
+From **Materials**, open **RSS feeds** to subscribe to RSS or Atom feeds, preview entries, and collect articles.
+Use **RSS collection schedule** to set the interval in minutes. Leave it empty for manual collection.
 Open an article to read its saved assessment or ask the selected model to rate relevance, timeliness, and interest.
 Choose **Automatic assessment** on the materials page to include new and previously collected articles without ratings.
 Enable **Automatic grouping** on the same page to group assessed materials that qualify for the channel's current topic.

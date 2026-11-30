@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, channels, signOut, type Channel } from './api'
+import { FeedsPage } from './feeds/FeedsPage'
 import { EventsPage } from './events/EventsPage'
 import { ChannelList } from './channels/ChannelList'
 import { IntegrationKeys } from './integrations/IntegrationKeys'
@@ -76,7 +77,7 @@ export function App() {
     }
   }
 
-  const match = /^#channels\/(\d+)\/(materials|events(?:\/([1-9]\d*))?)$/.exec(route)
+  const match = /^#channels\/(\d+)\/(materials|feeds|events(?:\/([1-9]\d*))?)$/.exec(route)
   const selected = workspace.view === 'channels' &&
     workspace.channels.find(channel => String(channel.id) === match?.[1])
   return (
@@ -113,9 +114,12 @@ export function App() {
           <h1>{t.unavailable}</h1>
           <button className="secondary" onClick={reload}>{t.retry}</button>
         </main>}
-      {selected && (match?.[2] === 'materials'
-        ? <MaterialsPage key={selected.id} channel={selected} t={t} onExpired={showSignIn} />
-        : <EventsPage key={selected.id} channel={selected} id={match?.[3]} t={t} onExpired={showSignIn} />)}
+      {selected && match?.[2] === 'materials' &&
+        <MaterialsPage key={selected.id} channel={selected} t={t} onExpired={showSignIn} />}
+      {selected && match?.[2] === 'feeds' &&
+        <FeedsPage key={selected.id} channel={selected} t={t} onExpired={showSignIn} />}
+      {selected && match?.[2].startsWith('events') &&
+        <EventsPage key={selected.id} channel={selected} id={match[3]} t={t} onExpired={showSignIn} />}
       {workspace.view === 'channels' && !selected &&
         <ChannelList channels={workspace.channels} t={t} onSaved={updateChannel} onReload={reload}
           onExpired={showSignIn} />}
