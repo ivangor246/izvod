@@ -40,6 +40,9 @@ Manual classification and owner assignments reload the material and its list pag
 stored membership and candidates. Expanding a candidate loads its latest member as a representative source.
 The event review filter stays active across pages and uses its own pagination cursor.
 
+Each channel has a list of events and a direct link to each event. Opening an event reads its member IDs.
+Expanding a member fetches that article. Returning to the list in the same channel restores its filter and cursor.
+
 ## Development
 
 Use the Node.js version in `.nvmrc` and run `make install-front` from the repository root.

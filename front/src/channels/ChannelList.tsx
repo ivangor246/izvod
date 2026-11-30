@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Channel } from '../api'
 import type { Messages } from '../copy'
+import { eventPath } from '../events/api'
 import { ChannelEditor } from './ChannelEditor'
 import { PublicationEditor } from './PublicationEditor'
 import { ScheduleEditor } from './ScheduleEditor'
@@ -60,6 +61,8 @@ export function ChannelList({ channels, t, onSaved, onExpired, onReload }: Props
                 <td><div className="channel-actions">
                   <a className="channel-link" href={`#channels/${channel.id}/materials`}
                     aria-label={`${t.materials}: ${channel.name}`}>{t.materials}</a>
+                  <a className="channel-link" href={eventPath(channel.id)}
+                    aria-label={`${t.events}: ${channel.name}`}>{t.events}</a>
                   <button className="channel-link" aria-label={`${t.configure} · ${t.publication}: ${channel.name}`}
                     onClick={() => open({ kind: 'publication', channel })}>{t.configure}</button>
                   <button className="channel-link" aria-label={`${t.schedule}: ${channel.name}`}

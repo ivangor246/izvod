@@ -1,3 +1,5 @@
+import { eventDetails } from '../events/api'
+import { editorialJson, readEditorial } from '../editorialApi'
 import { ApiError, request } from '../api'
 
 export interface Material {
@@ -18,33 +20,15 @@ export interface MaterialDetails extends Material {
 
 export const pageSize = 20
 
-async function materialJson<T>(response: Response): Promise<T> {
-  // Preserve the source digits before converting ID fields and ID arrays to strings.
-  return JSON.parse(await response.text(), (key, value, context?: { source?: string }) => {
-    if (typeof value === 'number' && !Number.isSafeInteger(value)) {
-      if (context?.source) return context.source
-      throw new Error('ID exceeds browser integer precision')
-    }
-    if ((key === 'id' || key === 'event_id') && typeof value === 'number') return String(value)
-    if (key === 'matching_event_ids' || key === 'material_ids') return value.map(String)
-    return value
-  })
-}
-
-async function read<T>(path: string, signal: AbortSignal): Promise<T> {
-  const response = await request(path, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) })
-  return materialJson<T>(response)
-}
-
 export function materials(channel: number, before: string | undefined, reviewOnly: boolean, signal: AbortSignal) {
   const query = new URLSearchParams({ limit: String(pageSize + 1) })
   if (before !== undefined) query.set('before_id', before)
   if (reviewOnly) query.set('queue', 'classification_review')
-  return read<Material[]>(`channels/${channel}/materials?${query}`, signal)
+  return readEditorial<Material[]>(`channels/${channel}/materials?${query}`, signal)
 }
 
 export function materialDetails(channel: number, id: string, signal: AbortSignal) {
-  return read<MaterialDetails>(`channels/${channel}/materials/${id}`, signal)
+  return readEditorial<MaterialDetails>(`channels/${channel}/materials/${id}`, signal)
 }
 
 export function classifyMaterial(channel: number, id: string, signal: AbortSignal) {
@@ -73,7 +57,7 @@ export function createMaterialEvent(channel: number, id: string, signal: AbortSi
 }
 
 export async function eventRepresentative(channel: number, event: string, signal: AbortSignal) {
-  const membership = await read<{ material_ids: string[] }>(`channels/${channel}/events/${event}`, signal)
+  const membership = await eventDetails(channel, event, signal)
   const id = membership.material_ids.at(-1)
   if (!id) throw new Error('Event has no materials')
   return materialDetails(channel, id, signal)
@@ -91,7 +75,7 @@ export interface SavedAssessment {
 
 export async function savedAssessment(channel: number, id: string, signal: AbortSignal) {
   try {
-    return await read<SavedAssessment>(`channels/${channel}/materials/${id}/assessment`, signal)
+    return await readEditorial<SavedAssessment>(`channels/${channel}/materials/${id}/assessment`, signal)
   } catch (failure) {
     if (failure instanceof ApiError && failure.status === 404) return null
     throw failure
@@ -112,6 +96,6 @@ export async function importArticle(channel: number, url: string, signal: AbortS
     body: JSON.stringify({ article_url: url }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
   })
-  const { id } = await materialJson<{ id: string }>(response)
+  const { id } = await editorialJson<{ id: string }>(response)
   return { id, created: response.status === 201 }
 }

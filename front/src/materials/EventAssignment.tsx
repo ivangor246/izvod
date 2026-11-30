@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { eventPath } from '../events/api'
 import { ApiError } from '../api'
 import type { Messages } from '../copy'
 import { attachMaterial, classifyMaterial, createMaterialEvent, eventRepresentative, type Material } from './api'
@@ -84,7 +85,9 @@ export function EventAssignment({ channel, material, t, conflict, onReload, onEx
   return (
     <section className="material-assignment" aria-labelledby="assignment-title">
       <h3 id="assignment-title">{t.event}</h3>
-      {material.event_id ? <p>{t.event} #{material.event_id}</p> : <>
+      {material.event_id ? <p><a className="channel-link" href={eventPath(channel, material.event_id)}>
+        {t.event} #{material.event_id}
+      </a></p> : <>
         {conflict && !review && <p className="error" role="alert">{t.classifyConflict}</p>}
         {issue && <p className="error" role="alert">{t[issue]}</p>}
         {check ? <button className="secondary" onClick={() => onReload()}>{t.readAssignment}</button> : (
