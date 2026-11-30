@@ -96,7 +96,7 @@ function DeliveryActions({ initial, channel, event, t, onExpired, busy, write }:
       {delivery?.state === 'unconfirmed' && <ReconcileAttempt delivery={delivery} draftPath={draftPath(channel, event)}
         t={t} onExpired={onExpired} submit={submit} />}
       {(!delivery || delivery.state === 'not_sent') && <PublishDraft channel={channel} event={event} t={t}
-        onExpired={onExpired} publish={version => submit({ kind: 'publish', version })} />}
+        onExpired={onExpired} publish={(version, destination) => submit({ kind: 'publish', version, destination })} />}
       {busy && <p role="status">{t.updatingDelivery}</p>}
     </fieldset>
   )

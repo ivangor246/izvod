@@ -52,6 +52,7 @@ pub(super) fn model_error(error: ModelError) -> StatusCode {
     match error {
         ModelError::MissingCredential => StatusCode::SERVICE_UNAVAILABLE,
         ModelError::InvalidModel => StatusCode::UNPROCESSABLE_ENTITY,
+        ModelError::Timeout => StatusCode::GATEWAY_TIMEOUT,
         ModelError::Provider => StatusCode::BAD_GATEWAY,
         ModelError::Storage(error) => internal_error(error),
     }

@@ -1,11 +1,11 @@
-use std::time::Duration;
-
 use anyhow::{Result, anyhow};
 use izvod_adapters::postgres::{Postgres, PreparationLease};
 use izvod_application::events::PreparedEvent;
 use izvod_application::events::drafts::{DraftWriter, compose};
 use izvod_application::events::evidence::{EvidenceChecker, analyze_event};
 use tokio::time::timeout;
+
+use super::ModelJob;
 
 async fn prepare(
     database: &Postgres,
@@ -28,12 +28,12 @@ async fn prepare(
 pub(super) async fn prepare_next(
     database: &Postgres,
     models: &(impl EvidenceChecker + DraftWriter),
-    has_credential_store: bool,
+    job: ModelJob,
 ) -> Result<bool> {
-    let Some(lease) = database.claim_preparation(has_credential_store).await? else {
+    let Some(lease) = database.claim_preparation(job.has_credentials, job.lease()).await? else {
         return Ok(false);
     };
-    let result = match timeout(Duration::from_secs(90), prepare(database, models, &lease)).await {
+    let result = match timeout(job.deadline, prepare(database, models, &lease)).await {
         Ok(Ok(result)) => Some(result),
         Ok(Err(error)) => {
             tracing::warn!(event_id = lease.event_id, %error, "Background event preparation failed");

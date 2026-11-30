@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use anyhow::{Context, Result};
 use izvod_application::assessment::SavedAssessment;
 use sqlx::types::Json;
@@ -29,7 +31,11 @@ impl Postgres {
             .context("Could not update automatic assessment settings")
     }
 
-    pub async fn claim_assessment(&self, has_credential_store: bool) -> Result<Option<AssessmentLease>> {
+    pub async fn claim_assessment(
+        &self,
+        has_credential_store: bool,
+        lease: Duration,
+    ) -> Result<Option<AssessmentLease>> {
         sqlx::query_as(
             "WITH due AS (
                 SELECT m.id FROM izvod.materials m JOIN izvod.channels c ON c.id = m.channel_id
@@ -39,11 +45,12 @@ impl Postgres {
                       ($1 AND EXISTS (SELECT FROM izvod.integration_credentials WHERE integration = s.provider)))
                 ORDER BY m.id LIMIT 1 FOR UPDATE OF m SKIP LOCKED
              )
-             UPDATE izvod.materials m SET assessment_available_at = now() + interval '2 minutes'
+             UPDATE izvod.materials m SET assessment_available_at = now() + $2 * interval '1 second'
              FROM due WHERE m.id = due.id
              RETURNING m.channel_id, m.id AS material_id, m.assessment_available_at::text AS expires_at",
         )
         .bind(has_credential_store)
+        .bind(lease.as_secs_f64())
         .fetch_optional(&self.pool)
         .await
         .context("Could not claim a material for assessment")

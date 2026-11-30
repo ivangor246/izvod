@@ -52,7 +52,7 @@ export async function changeDraft(path: string, version: string, action: DraftAc
     method: action.kind === 'generate' ? 'POST' : 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: `{"expected_version":${version}${fields}}`,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(action.kind === 'generate' ? 70_000 : 15_000)]),
+    signal: action.kind === 'generate' ? signal : AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
   })
   if (action.kind === 'review') return readEditorial<Draft>(path, signal)
   return editorialJson<Draft>(response)

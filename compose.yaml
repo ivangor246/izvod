@@ -15,6 +15,7 @@ services:
       PG_USER: *postgres-user
       PG_PASS: *postgres-password
       IZVOD_MASTER_KEY: ${IZVOD_MASTER_KEY:-}
+      IZVOD_MODEL_TIMEOUT_SECONDS: ${IZVOD_MODEL_TIMEOUT_SECONDS:-}
       IZVOD_OLLAMA_URL: ${IZVOD_OLLAMA_URL:-http://host.docker.internal:11434}
       RUST_LOG: ${RUST_LOG:-}
     extra_hosts:

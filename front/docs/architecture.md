@@ -40,7 +40,8 @@ The materials page has separate settings for automatic assessment and grouping. 
 preparation of the first draft. Each switch reads and writes only its own channel setting.
 
 Manual classification and owner assignments reload the material and its list page. A conflict triggers a read of the
-stored membership and candidates. Expanding a candidate loads its latest member as a representative source.
+stored membership and candidates. A conflicting assignment shows the saved event alongside the conflict notice.
+Expanding a candidate loads the material with the highest ID as a representative source.
 An unassigned material also offers the full channel event list. The picker loads pages on demand, and
 expanding an event loads its representative article. Manual attachment and singleton creation skip model inference.
 The event review filter stays active across pages and uses its own pagination cursor.
@@ -51,6 +52,9 @@ the editor keeps the submitted partition fixed for an idempotent retry.
 
 Each channel has a list of events and a direct link to each event. Opening an event reads its member IDs.
 Expanding a member fetches that article. Returning to the list in the same channel restores its filter and cursor.
+To merge duplicates, the owner chooses a surviving event from the paginated channel list and confirms both IDs.
+After a lost response, reading the duplicate shows the saved destination or permits a retry of the same pair.
+The original event URL keeps a link to the surviving event and read-only access to the original draft history.
 
 Opening an event also reads its saved evidence. Only an explicit check calls the model. The report displays the
 server's coverage and policy result alongside the cited sources and their reporting origins. After an unconfirmed
@@ -62,7 +66,7 @@ write, the owner can reload the latest draft and compare any local edit. Earlier
 snapshots are read-only.
 
 The delivery dialog reads the event's latest attempt. If a send is available, it shows the latest draft and the
-linked destination. Publishing submits the approved version on screen. An unconfirmed attempt refers to its
+linked destination. Publishing submits the displayed version, chat ID, and bot ID. An unconfirmed attempt refers to its
 recorded chat and revision even after relinking or editing. Recording an inspection submits the attempt ID.
 Refreshing after a lost response only reads saved state.
 

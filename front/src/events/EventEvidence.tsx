@@ -26,10 +26,12 @@ export function EventEvidence(props: Props) {
   )
 }
 
-type Issue = 'eventMissing' | 'evidenceConflict' | 'probeInvalid' | 'evidenceFailed' | 'probeKey' | 'evidenceUncertain'
+type Issue = 'modelTimeout' | 'eventMissing' | 'evidenceConflict' | 'probeInvalid' | 'evidenceFailed'
+  | 'probeKey' | 'evidenceUncertain'
 
 const errors: Partial<Record<number, Issue>> = {
   404: 'eventMissing', 409: 'evidenceConflict', 422: 'probeInvalid', 502: 'evidenceFailed', 503: 'probeKey',
+  504: 'modelTimeout',
 }
 
 function EvidenceCheck({ channel, id, t, initial, onExpired, onReload }: Props & { initial: SavedEvidence | null }) {

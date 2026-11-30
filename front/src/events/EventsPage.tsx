@@ -8,6 +8,7 @@ import { EventList, eventLabels } from './EventList'
 import { EventEvidence } from './EventEvidence'
 import { DeliveryDialog } from './delivery/DeliveryDialog'
 import { DraftDialog } from './drafts/DraftDialog'
+import { MergeDialog } from './MergeDialog'
 import { EventMaterials } from './EventMaterials'
 
 interface Props {
@@ -55,16 +56,27 @@ export function EventsPage({ channel, id, t, onExpired }: Props) {
 }
 
 function EventDetails({ channel, id, t, onExpired }: Props & { id: string }) {
-  const [dialog, setDialog] = useState<'draft' | 'delivery'>()
+  const [dialog, setDialog] = useState<'draft' | 'delivery' | 'merge'>()
+  const [mergedInto, setMergedInto] = useState<string>()
   const [revision, setRevision] = useState(0)
   const load = useCallback((signal: AbortSignal) => eventDetails(channel.id, id, signal), [channel.id, id])
   return (
-    <ReadResult key={revision} load={load} onExpired={onExpired} labels={eventLabels(t)}>{event => (
-      <>
+    <ReadResult key={revision} load={load} onExpired={onExpired} labels={eventLabels(t)}>{event => {
+      const target = mergedInto ?? event.merged_into
+      if (target) return <>
+        <p>{t.mergedInto} <a className="channel-link" href={eventPath(channel.id, target)}>{t.event} #{target}</a></p>
+        <button className="secondary" onClick={() => setDialog('draft')}>{t.draftArchive}</button>
+        {dialog === 'draft' && <DraftDialog channel={channel.id} id={id} t={t} onExpired={onExpired}
+          readOnly onClose={() => setDialog(undefined)} />}
+      </>
+      return <>
         <div className="channel-actions">
           <button className="secondary" onClick={() => setDialog('draft')}>{t.openDraft}</button>
           <button className="secondary" onClick={() => setDialog('delivery')}>{t.telegramDelivery}</button>
+          <button className="secondary" onClick={() => setDialog('merge')}>{t.mergeEvent}</button>
         </div>
+        {dialog === 'merge' && <MergeDialog source={id} channel={channel.id} t={t} onExpired={onExpired}
+          onMerged={target => { setDialog(undefined); setMergedInto(target) }} onClose={() => setDialog(undefined)} />}
         {dialog === 'delivery' && <DeliveryDialog channel={channel.id} event={id} t={t} onExpired={onExpired}
           onClose={() => setDialog(undefined)} />}
         {dialog === 'draft' && <DraftDialog channel={channel.id} id={id} t={t} onExpired={onExpired}
@@ -73,6 +85,6 @@ function EventDetails({ channel, id, t, onExpired }: Props & { id: string }) {
         <EventEvidence channel={channel.id} id={id} t={t} onExpired={onExpired}
           onReload={() => setRevision(n => n + 1)} />
       </>
-    )}</ReadResult>
+    }}</ReadResult>
   )
 }

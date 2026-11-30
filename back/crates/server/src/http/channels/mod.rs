@@ -121,6 +121,10 @@ pub(super) fn router(
             "/api/v1/channels/{id}/materials/{material_id}/classify",
             post(events::classify).layer(Extension(models.clone())),
         )
+        .route(
+            "/api/v1/channels/{id}/events/{event_id}/merged-events/{source_id}",
+            put(events::merge),
+        )
         .route("/api/v1/channels/{id}/events", get(events::list).post(events::save))
         .route("/api/v1/channels/{id}/events/{event_id}", get(events::fetch))
         .route(

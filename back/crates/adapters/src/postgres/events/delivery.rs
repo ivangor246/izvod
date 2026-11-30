@@ -1,6 +1,6 @@
 use anyhow::Result;
 use izvod_application::delivery::{
-    Delivery, DeliveryGuard, DeliveryStatus, DeliveryStore, PendingDelivery, Reservation,
+    Delivery, DeliveryGuard, DeliveryStatus, DeliveryStore, ExpectedPublication, PendingDelivery, Reservation,
 };
 use izvod_application::events::drafts::Draft;
 use izvod_application::telegram::TelegramDestination;
@@ -57,17 +57,23 @@ impl Postgres {
 impl DeliveryStore for Postgres {
     type Guard = LockedDelivery;
 
-    async fn reserve(&self, channel: i32, event: i64, version: i64) -> Result<Reservation> {
+    async fn reserve(&self, channel: i32, event: i64, expected: ExpectedPublication) -> Result<Reservation> {
+        let version = expected.version;
         let mut tx = self.pool.begin().await?;
         if !lock_channel(&mut tx, channel).await? {
             return Ok(Reservation::Missing);
         }
         if let Some(previous) = latest(&mut tx, channel, event).await? {
             match previous.status {
-                DeliveryStatus::Sent { .. } if previous.version == version => {
+                DeliveryStatus::Sent { .. }
+                    if previous.version == version
+                        && previous.chat_id == expected.chat_id
+                        && previous.bot_id == expected.bot_id =>
+                {
                     return Ok(Reservation::Published(previous));
                 }
                 DeliveryStatus::Sent { .. } => return Ok(Reservation::Conflict("Event already published")),
+                DeliveryStatus::Queued => return Ok(Reservation::Conflict("Scheduled publication already queued")),
                 DeliveryStatus::Unconfirmed => return Ok(Reservation::Conflict("Inspect the unconfirmed attempt")),
                 DeliveryStatus::NotSent => {}
             }
@@ -97,9 +103,15 @@ impl DeliveryStore for Postgres {
         let Some(destination) = destination else {
             return Ok(Reservation::Conflict("Link a Telegram channel first"));
         };
-        let pending = record_attempt(&mut tx, channel, event, version, &destination, draft.0.text, None).await?;
+        if destination.chat_id != expected.chat_id || destination.bot_id != expected.bot_id {
+            return Ok(Reservation::Conflict("Reload the linked Telegram destination"));
+        }
+        let delivery = record_attempt(&mut tx, channel, event, version, &destination, None).await?;
         tx.commit().await?;
-        Ok(Reservation::New(pending))
+        Ok(Reservation::New(PendingDelivery {
+            delivery,
+            text: draft.0.text,
+        }))
     }
 
     async fn lock_attempt(&self, attempt: i64) -> Result<Option<LockedDelivery>> {
@@ -121,13 +133,13 @@ pub(super) async fn record_attempt(
     event: i64,
     version: i64,
     destination: &TelegramDestination,
-    text: String,
     scheduled_local_minute: Option<&str>,
-) -> Result<PendingDelivery> {
+) -> Result<Delivery> {
     let delivery = sqlx::query_scalar::<_, Json<Delivery>>(
         "INSERT INTO izvod.telegram_deliveries AS d
-             (channel_id, event_id, version, chat_id, bot_id, scheduled_local_minute)
-         VALUES ($1, $2, $3, $4, $5, $6::text::timestamp) RETURNING to_jsonb(d)",
+             (channel_id, event_id, version, chat_id, bot_id, scheduled_local_minute, state)
+         VALUES ($1, $2, $3, $4, $5, $6::text::timestamp,
+                 CASE WHEN $6::text IS NULL THEN 'unconfirmed' ELSE 'queued' END) RETURNING to_jsonb(d)",
     )
     .bind(channel)
     .bind(event)
@@ -137,10 +149,7 @@ pub(super) async fn record_attempt(
     .bind(scheduled_local_minute)
     .fetch_one(connection)
     .await?;
-    Ok(PendingDelivery {
-        delivery: delivery.0,
-        text,
-    })
+    Ok(delivery.0)
 }
 
 pub struct LockedDelivery {
@@ -187,9 +196,33 @@ mod tests {
         };
         db.replace_destination(channel, &DestinationSettings { destination: None }, Some(&destination))
             .await?;
-        assert!(matches!(db.reserve(channel, event, 1).await?, Reservation::Conflict(_)));
+        let expected = ExpectedPublication {
+            version: 1,
+            chat_id: destination.chat_id,
+            bot_id: destination.bot_id,
+        };
+        assert!(matches!(
+            db.reserve(channel, event, expected).await?,
+            Reservation::Conflict(_)
+        ));
         db.review_draft(channel, event, 1, ReviewStatus::Approved).await?;
-        let (first, second) = tokio::try_join!(db.reserve(channel, event, 1), db.reserve(channel, event, 1))?;
+        for stale in [
+            ExpectedPublication {
+                chat_id: -99,
+                ..expected
+            },
+            ExpectedPublication { bot_id: 99, ..expected },
+        ] {
+            assert!(matches!(
+                db.reserve(channel, event, stale).await?,
+                Reservation::Conflict(_)
+            ));
+            assert!(db.latest_delivery(channel, event).await?.is_none());
+        }
+        let (first, second) = tokio::try_join!(
+            db.reserve(channel, event, expected),
+            db.reserve(channel, event, expected)
+        )?;
         let (receipt, text) = match (first, second) {
             (Reservation::New(PendingDelivery { delivery, text }), Reservation::Conflict(_))
             | (Reservation::Conflict(_), Reservation::New(PendingDelivery { delivery, text })) => (delivery, text),
@@ -203,7 +236,10 @@ mod tests {
                 .is_none()
         );
         guard.tx.rollback().await?;
-        assert!(matches!(db.reserve(channel, event, 1).await?, Reservation::Conflict(_)));
+        assert!(matches!(
+            db.reserve(channel, event, expected).await?,
+            Reservation::Conflict(_)
+        ));
         assert!(
             db.resolve_delivery(-1, event, receipt.attempt_id, None)
                 .await?
@@ -215,7 +251,7 @@ mod tests {
                 .is_some()
         );
         assert!(db.lock_attempt(receipt.attempt_id).await?.is_none());
-        let Reservation::New(PendingDelivery { delivery, .. }) = db.reserve(channel, event, 1).await? else {
+        let Reservation::New(PendingDelivery { delivery, .. }) = db.reserve(channel, event, expected).await? else {
             anyhow::bail!("A confirmed non-delivery permits a new attempt");
         };
         assert_ne!(delivery.attempt_id, receipt.attempt_id);
@@ -226,10 +262,14 @@ mod tests {
         assert!(matches!(sent.status, DeliveryStatus::Sent { message_id: 9 }));
         assert!(db.lock_attempt(delivery.attempt_id).await?.is_none());
         assert!(matches!(
-            db.reserve(channel, event, 1).await?,
+            db.reserve(channel, event, expected).await?,
             Reservation::Published(_)
         ));
-        assert!(matches!(db.reserve(channel, event, 2).await?, Reservation::Conflict(_)));
+        let other = ExpectedPublication { version: 2, ..expected };
+        assert!(matches!(
+            db.reserve(channel, event, other).await?,
+            Reservation::Conflict(_)
+        ));
         Ok(())
     }
 }

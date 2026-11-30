@@ -1,4 +1,6 @@
 services:
+  app:
+    image: ${IZVOD_TEST_IMAGE:?}
   db:
     ports:
       - "127.0.0.1::5432"

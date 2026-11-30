@@ -11,6 +11,7 @@ interface Props {
   channel: number
   id: string
   t: Messages
+  readOnly?: boolean
   onClose: () => void
   onExpired: () => void
 }
@@ -21,7 +22,7 @@ interface Edit {
   footer: string
 }
 
-export function DraftDialog({ channel, id, t, onClose, onExpired }: Props) {
+export function DraftDialog({ channel, id, t, readOnly, onClose, onExpired }: Props) {
   const path = draftPath(channel, id)
   const load = useCallback((signal: AbortSignal) => latestDraft(path, signal), [path])
   const [revision, setRevision] = useState(0)
@@ -31,8 +32,9 @@ export function DraftDialog({ channel, id, t, onClose, onExpired }: Props) {
     <EditorDialog title={`${t.draft} · ${t.event} #${id}`} busy={busy} onClose={onClose}>
       <ReadResult key={revision} load={load} onExpired={onExpired} labels={{
         loading: t.loadingDraft, missing: t.eventMissing, failed: t.draftReadFailed, retry: t.retry,
-      }}>{initial => <DraftWorkspace path={path} initial={initial} t={t} onExpired={onExpired} edit={edit}
-        setEdit={setEdit} busy={busy} setBusy={setBusy} reload={() => setRevision(n => n + 1)} />}</ReadResult>
+      }}>{initial => <DraftWorkspace readOnly={readOnly} path={path} initial={initial} t={t} onExpired={onExpired}
+        edit={edit} setEdit={setEdit} busy={busy} setBusy={setBusy}
+        reload={() => setRevision(n => n + 1)} />}</ReadResult>
       <div className="editor-actions">
         <button className="secondary" disabled={busy} onClick={onClose}>{t.close}</button>
       </div>
@@ -41,6 +43,7 @@ export function DraftDialog({ channel, id, t, onClose, onExpired }: Props) {
 }
 
 interface WorkspaceProps {
+  readOnly?: boolean
   path: string
   initial: Draft | null
   t: Messages
@@ -53,9 +56,10 @@ interface WorkspaceProps {
 }
 
 type Issue = 'draftConflict' | 'draftInputsConflict' | 'draftUncertain' | 'eventMissing' |
-  'invalidDraftEdit' | 'draftLimitOrModel' | 'draftGenerationFailed' | 'probeKey'
+  'invalidDraftEdit' | 'draftLimitOrModel' | 'draftGenerationFailed' | 'probeKey' | 'modelTimeout'
 
-function DraftWorkspace({ path, initial, t, onExpired, busy, setBusy, reload, edit, setEdit }: WorkspaceProps) {
+function DraftWorkspace(props: WorkspaceProps) {
+  const { path, initial, t, onExpired, busy, setBusy, reload, edit, setEdit, readOnly } = props
   const [saved, setSaved] = useState(initial)
   const [history, setHistory] = useState<string>()
   const [issue, setIssue] = useState<Issue>()
@@ -81,6 +85,7 @@ function DraftWorkspace({ path, initial, t, onExpired, busy, setBusy, reload, ed
       else if (status === 409) setIssue(action.kind === 'generate' ? 'draftInputsConflict' : 'draftConflict')
       else if (status === 422) setIssue(action.kind === 'edit' ? 'invalidDraftEdit' : 'draftLimitOrModel')
       else if (status === 502 && action.kind === 'generate') setIssue('draftGenerationFailed')
+      else if (status === 504 && action.kind === 'generate') setIssue('modelTimeout')
       else if (status === 503 && action.kind === 'generate') setIssue('probeKey')
       else setIssue('draftUncertain')
     } finally {
@@ -97,6 +102,10 @@ function DraftWorkspace({ path, initial, t, onExpired, busy, setBusy, reload, ed
 
   if (history && saved) return <DraftHistory path={path} version={history} latest={saved.version}
     select={setHistory} t={t} onExpired={onExpired} reload={reload} />
+
+  const previous = saved && BigInt(saved.version) > 1n && <button className="secondary"
+    onClick={() => setHistory(String(BigInt(saved.version) - 1n))}>{t.previousDraft}</button>
+  if (readOnly) return saved ? <><DraftText draft={saved} t={t} />{previous}</> : <p>{t.noDraft}</p>
 
   const mustRead = issue === 'draftUncertain' || issue === 'draftConflict' || issue === 'draftInputsConflict' ||
     issue === 'eventMissing'
@@ -130,8 +139,7 @@ function DraftWorkspace({ path, initial, t, onExpired, busy, setBusy, reload, ed
           </button>
           {saved && <>
             <button className="secondary" onClick={() => startEdit(saved)}>{t.editDraft}</button>
-            {BigInt(saved.version) > 1n && <button className="secondary"
-              onClick={() => setHistory(String(BigInt(saved.version) - 1n))}>{t.previousDraft}</button>}
+            {previous}
             {(['approved', 'rejected', 'pending'] as const).filter(status => status !== saved.review_status)
               .map(status => <button className="secondary" key={status}
                 onClick={() => apply({ kind: 'review', status })}>{t.reviewActions[status]}</button>)}

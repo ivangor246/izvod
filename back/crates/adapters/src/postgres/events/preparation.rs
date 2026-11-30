@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use anyhow::{Context, Result};
 use izvod_application::events::PreparedEvent;
 
@@ -43,7 +45,11 @@ impl Postgres {
         Ok(saved)
     }
 
-    pub async fn claim_preparation(&self, has_credential_store: bool) -> Result<Option<PreparationLease>> {
+    pub async fn claim_preparation(
+        &self,
+        has_credential_store: bool,
+        lease: Duration,
+    ) -> Result<Option<PreparationLease>> {
         sqlx::query_as(
             "WITH due AS (
                  SELECT e.channel_id, e.id, pending.needs_evidence
@@ -62,12 +68,13 @@ impl Postgres {
                        ($1 AND EXISTS (SELECT FROM izvod.integration_credentials WHERE integration = s.provider)))
                  ORDER BY e.id LIMIT 1 FOR NO KEY UPDATE OF c, e SKIP LOCKED
              )
-             UPDATE izvod.events e SET preparation_available_at = clock_timestamp() + interval '2 minutes' FROM due
+             UPDATE izvod.events e SET preparation_available_at = clock_timestamp() + $2 * interval '1 second' FROM due
              WHERE e.channel_id = due.channel_id AND e.id = due.id
              RETURNING e.channel_id, e.id AS event_id, due.needs_evidence,
                        e.preparation_available_at::text AS expires_at",
         )
         .bind(has_credential_store)
+        .bind(lease.as_secs_f64())
         .fetch_optional(&self.pool)
         .await
         .context("Could not claim an event for preparation")

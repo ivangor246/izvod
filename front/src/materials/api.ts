@@ -35,7 +35,7 @@ export function materialDetails(channel: number, id: string, signal: AbortSignal
 export function classifyMaterial(channel: number, id: string, signal: AbortSignal) {
   return request(`channels/${channel}/materials/${id}/classify`, {
     method: 'POST',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]),
+    signal,
   })
 }
 
@@ -79,7 +79,7 @@ export async function savedAssessment(channel: number, id: string, signal: Abort
 export function assessMaterial(channel: number, id: string, signal: AbortSignal) {
   return request(`channels/${channel}/materials/${id}/assessment`, {
     method: 'POST',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]),
+    signal,
   })
 }
 

@@ -1,3 +1,4 @@
+use izvod_domain::rss::FeedUrl;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
@@ -29,8 +30,9 @@ fn fixture_client() -> DocumentClient {
 async fn parses_the_response_using_the_redirect_destination() {
     let xml = r#"<feed xmlns="http://www.w3.org/2005/Atom">
         <entry><title>Report</title><link href="report"/></entry></feed>"#;
+    let location = format!("/news/feed.xml?signature={}", "a".repeat(2100));
     let url = fixture(vec![
-        "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: /news/feed.xml\r\n\r\n".into(),
+        format!("HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: {location}\r\n\r\n"),
         format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{xml}"),
     ])
     .await;
@@ -40,6 +42,18 @@ async fn parses_the_response_using_the_redirect_destination() {
         entries[0].article_url.as_str(),
         url.as_str().replace("/start", "/news/report")
     );
+}
+
+#[tokio::test]
+async fn article_redirects_can_exceed_the_subscription_url_limit() {
+    let location = format!("/report?signature={}", "a".repeat(2100));
+    let url = fixture(vec![
+        format!("HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: {location}\r\n\r\n"),
+        "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nReport".into(),
+    ])
+    .await;
+    let article = WebUrl::parse(url.as_str()).unwrap();
+    assert_eq!(fixture_client().read_article(&article).await.unwrap(), "Report");
 }
 
 #[tokio::test]

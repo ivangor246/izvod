@@ -13,7 +13,7 @@ use izvod_adapters::postgres::Postgres;
 use izvod_application::events::assignment::{self, Assignment, AssignmentStore, Decision};
 use izvod_application::events::listing::{EventQueue, EventReader, EventSummary};
 use izvod_application::events::{
-    self, EventGrouping, EventStore, GroupingError, ReviewedGroups, SaveEvents, SavedEvent,
+    self, EventGrouping, EventStore, GroupingError, MergeEvents, ReviewedGroups, SaveEvents, SavedEvent,
 };
 use serde::{Deserialize, Serialize};
 
@@ -138,6 +138,21 @@ pub(super) async fn attach(
         .await
         .map(membership)
         .map_err(internal_error)
+}
+
+pub(super) async fn merge(
+    State(database): State<Postgres>,
+    Path((channel, target, source)): Path<(i32, i64, i64)>,
+) -> Result<Response, StatusCode> {
+    match database
+        .merge_events(channel, source, target)
+        .await
+        .map_err(internal_error)?
+    {
+        MergeEvents::Merged(event_id) => Ok(Json(Membership { event_id }).into_response()),
+        MergeEvents::Conflict => Err(StatusCode::CONFLICT),
+        MergeEvents::Missing => Err(StatusCode::NOT_FOUND),
+    }
 }
 
 pub(super) async fn classify(

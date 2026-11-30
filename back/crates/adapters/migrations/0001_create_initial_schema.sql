@@ -78,11 +78,27 @@ CREATE TABLE IF NOT EXISTS izvod.materials (
 ALTER TABLE izvod.materials
     ADD COLUMN IF NOT EXISTS assessment jsonb CHECK (jsonb_typeof(assessment) = 'object'),
     ADD COLUMN IF NOT EXISTS classification_review_required boolean NOT NULL DEFAULT false,
-    ADD COLUMN IF NOT EXISTS matching_event_ids bigint[] NOT NULL DEFAULT '{}'
-        CHECK (cardinality(matching_event_ids) = 0 OR
-               (classification_review_required AND cardinality(matching_event_ids) >= 2)),
+    ADD COLUMN IF NOT EXISTS matching_event_ids bigint[] NOT NULL DEFAULT '{}',
     ADD COLUMN IF NOT EXISTS classification_available_at timestamptz,
     ADD COLUMN IF NOT EXISTS assessment_available_at timestamptz;
+
+-- Merging two suggested events can leave a single candidate for owner review.
+DO $migration$
+DECLARE
+    old_check name;
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'izvod.materials'::regclass
+                   AND conname = 'matching_events_require_review') THEN
+        SELECT conname INTO old_check FROM pg_constraint WHERE conrelid = 'izvod.materials'::regclass
+            AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%cardinality(matching_event_ids)%';
+        IF old_check IS NOT NULL THEN
+            EXECUTE format('ALTER TABLE izvod.materials DROP CONSTRAINT %I', old_check);
+        END IF;
+        ALTER TABLE izvod.materials ADD CONSTRAINT matching_events_require_review
+            CHECK (classification_review_required OR cardinality(matching_event_ids) = 0);
+    END IF;
+END
+$migration$;
 
 CREATE INDEX IF NOT EXISTS pending_material_assessments ON izvod.materials (channel_id, id)
     WHERE assessment IS NULL;
@@ -143,11 +159,17 @@ CREATE TABLE IF NOT EXISTS izvod.telegram_deliveries (
     version bigint NOT NULL,
     chat_id bigint NOT NULL CHECK (chat_id < 0),
     bot_id bigint NOT NULL CHECK (bot_id > 0),
-    state text NOT NULL DEFAULT 'unconfirmed' CHECK (state IN ('unconfirmed', 'sent', 'not_sent')),
+    state text NOT NULL DEFAULT 'unconfirmed',
     message_id bigint CHECK (message_id > 0),
     CHECK ((state = 'sent') = (message_id IS NOT NULL)),
     FOREIGN KEY (channel_id, event_id, version) REFERENCES izvod.event_drafts ON DELETE CASCADE
 );
+
+ALTER TABLE izvod.telegram_deliveries
+    DROP CONSTRAINT IF EXISTS telegram_deliveries_state_check,
+    ADD CONSTRAINT telegram_deliveries_state_check CHECK (state IN ('queued', 'unconfirmed', 'sent', 'not_sent'));
+
+CREATE INDEX IF NOT EXISTS queued_telegram_deliveries ON izvod.telegram_deliveries (attempt_id) WHERE state = 'queued';
 
 CREATE UNIQUE INDEX IF NOT EXISTS active_telegram_delivery ON izvod.telegram_deliveries (channel_id, event_id)
     WHERE state <> 'not_sent';
@@ -176,3 +198,31 @@ ALTER TABLE izvod.channels
 ALTER TABLE izvod.events
     ADD COLUMN IF NOT EXISTS preparation_available_at timestamptz,
     ADD COLUMN IF NOT EXISTS evidence_material_count bigint CHECK (evidence_material_count > 0);
+
+ALTER TABLE izvod.events ADD COLUMN IF NOT EXISTS merged_into bigint;
+
+DO $migration$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'izvod.events'::regclass
+                   AND conname = 'merged_event_target') THEN
+        ALTER TABLE izvod.events ADD CONSTRAINT merged_event_target
+            FOREIGN KEY (channel_id, merged_into) REFERENCES izvod.events (channel_id, id);
+    END IF;
+END
+$migration$;
+
+CREATE INDEX IF NOT EXISTS active_event_ids ON izvod.events (channel_id, id DESC) WHERE merged_into IS NULL;
+
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+-- Imported HTML often has no separate title. Prefer its heading to the surrounding site markup.
+CREATE OR REPLACE FUNCTION izvod.story_heading(title text, body text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+    SELECT left(coalesce(nullif(btrim(title), ''),
+        nullif(btrim(substring(left(body, 16384) FROM '(?is)<title(?:\s[^>]*)?>([^<]+)</title>')), ''),
+        btrim(regexp_replace(left(body, 2048), '<[^>]*>', ' ', 'g')), ''), 384)
+$$;
+
+CREATE INDEX IF NOT EXISTS assigned_story_headings ON izvod.materials USING gist
+    (channel_id, izvod.story_heading(title, body) gist_trgm_ops) WHERE event_id IS NOT NULL;

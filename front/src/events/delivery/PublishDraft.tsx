@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { telegramDestination } from '../../api'
+import { telegramDestination, type TelegramDestination } from '../../api'
 import { ReadResult } from '../../components/ReadResult'
 import type { Messages } from '../../copy'
 import { draftPath, latestDraft } from '../drafts/api'
@@ -9,7 +9,7 @@ interface Props {
   event: string
   t: Messages
   onExpired: () => void
-  publish: (version: string) => void
+  publish: (version: string, destination: TelegramDestination) => void
 }
 
 export function PublishDraft({ channel, event, t, onExpired, publish }: Props) {
@@ -29,7 +29,7 @@ export function PublishDraft({ channel, event, t, onExpired, publish }: Props) {
         <p className="draft-text" dir="auto">{draft.text}</p>
         {draft.review_status !== 'approved' ? <p>{t.deliveryNeedsApproval}</p> : destination ? <>
           <p>{t.linkedChannel} · {destination.title} ({destination.chat_id})</p>
-          <button className="secondary" onClick={() => publish(draft.version)}>
+          <button className="secondary" onClick={() => publish(draft.version, destination)}>
             {t.publishVersion} v{draft.version}
           </button>
         </> : <p>{t.noDestination}</p>}

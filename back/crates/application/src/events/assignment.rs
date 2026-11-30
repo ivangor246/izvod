@@ -37,7 +37,7 @@ pub enum Assignment {
 
 pub trait AssignmentStore {
     fn material_event(&self, channel_id: i32, material_id: i64) -> impl Future<Output = Result<MaterialEvent>> + Send;
-    fn candidates(&self, channel_id: i32) -> impl Future<Output = Result<Vec<Candidate>>> + Send;
+    fn candidates(&self, channel_id: i32, material_id: i64) -> impl Future<Output = Result<Vec<Candidate>>> + Send;
     fn assign(
         &self,
         channel_id: i32,
@@ -102,7 +102,10 @@ pub async fn compare(
     channel_id: i32,
     material_id: i64,
 ) -> Result<Comparison, GroupingError> {
-    let candidates = store.candidates(channel_id).await.map_err(GroupingError::Storage)?;
+    let candidates = store
+        .candidates(channel_id, material_id)
+        .await
+        .map_err(GroupingError::Storage)?;
     let matching_event_ids = if candidates.is_empty() {
         Vec::new()
     } else if let Some(candidate) = candidates.iter().find(|c| c.material_id == material_id) {

@@ -14,7 +14,7 @@ interface Props {
 }
 
 type Phase = 'loading' | 'ready' | 'running' | 'readFailed' | 'uncertain' | 'missing'
-type Issue = 'probeMissing' | 'probeInvalid' | 'probeKey' | 'assessmentFailed'
+type Issue = 'modelTimeout' | 'probeMissing' | 'probeInvalid' | 'probeKey' | 'assessmentFailed'
 
 function AssessmentResult({ saved, t }: { saved: SavedAssessment; t: Messages }) {
   return (
@@ -83,7 +83,7 @@ export function Assessment({ channel, id, t, onExpired, onBusy, onChanged }: Pro
       if (code === 401) return onExpired()
       if (code === 404) return setPhase('missing')
       const issues: Partial<Record<number, Issue>> = {
-        409: 'probeMissing', 422: 'probeInvalid', 502: 'assessmentFailed', 503: 'probeKey',
+        409: 'probeMissing', 422: 'probeInvalid', 502: 'assessmentFailed', 503: 'probeKey', 504: 'modelTimeout',
       }
       const message = issues[code]
       if (message) {

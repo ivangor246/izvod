@@ -12,7 +12,7 @@ use super::*;
 
 #[tokio::test]
 async fn cloud_requests_require_the_selected_providers_key() -> Result<()> {
-    let client = ModelClient::new("http://localhost:11434", None)?;
+    let client = ModelClient::new("http://localhost:11434", None, Duration::from_secs(5))?;
     for provider in ["openai", "anthropic", "deepseek", "yandex"] {
         let selection = ModelSelection::parse(provider, "model")?;
         assert!(matches!(
@@ -25,7 +25,7 @@ async fn cloud_requests_require_the_selected_providers_key() -> Result<()> {
 
 #[test]
 fn yandex_uses_the_model_folder_and_its_own_endpoint() -> Result<()> {
-    let client = ModelClient::new("http://localhost:11434", None)?;
+    let client = ModelClient::new("http://localhost:11434", None, Duration::from_secs(5))?;
     let selection = ModelSelection::parse("yandex", "gpt://folder/model/latest")?;
     let (target, options) = client.target(&selection, AuthData::from_single("fixture")).unwrap();
     assert_eq!(target.endpoint.base_url(), "https://ai.api.cloud.yandex.net/v1/");
@@ -49,7 +49,10 @@ fn yandex_uses_the_model_folder_and_its_own_endpoint() -> Result<()> {
 }
 
 async fn ollama_fixture(reply: impl Into<String>) -> Result<(ModelClient, JoinHandle<Value>)> {
-    let reply = reply.into();
+    ollama_response(reply.into(), "stop").await
+}
+
+async fn ollama_response(reply: String, stop: &'static str) -> Result<(ModelClient, JoinHandle<Value>)> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("http://{}/prefix", listener.local_addr()?);
     let fixture = tokio::spawn(async move {
@@ -78,23 +81,38 @@ async fn ollama_fixture(reply: impl Into<String>) -> Result<(ModelClient, JoinHa
         socket.read_exact(&mut body).await.unwrap();
         let request: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(request["model"], "fixture:local");
-        let body = serde_json::json!({"message": {"role": "assistant", "content": reply}});
+        assert_eq!(request["think"], false);
+        assert!(request["options"].get("num_predict").is_none());
+        let body = serde_json::json!({"message": {"role": "assistant", "content": reply}, "done_reason": stop});
         let response = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{body}");
         socket.get_mut().write_all(response.as_bytes()).await.unwrap();
         request
     });
-    Ok((ModelClient::new(&url, None)?, fixture))
+    Ok((ModelClient::new(&url, None, Duration::from_secs(5))?, fixture))
 }
 
 #[tokio::test]
-async fn ollama_probe_sends_a_bounded_chat_and_requires_a_text_reply() -> Result<()> {
-    for reply in ["OK", " "] {
-        let (client, fixture) = ollama_fixture(reply).await?;
+async fn slow_inference_reports_a_timeout() -> Result<()> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let client = ModelClient::new(
+        &format!("http://{}", listener.local_addr()?),
+        None,
+        Duration::from_millis(50),
+    )?;
+    let selection = ModelSelection::parse("ollama", "fixture:local")?;
+    assert!(matches!(client.probe(&selection).await, Err(ModelError::Timeout)));
+    Ok(())
+}
+
+#[tokio::test]
+async fn ollama_probe_requires_a_complete_text_reply() -> Result<()> {
+    for (reply, stop, valid) in [("OK", "stop", true), (" ", "stop", false), ("O", "length", false)] {
+        let (client, fixture) = ollama_response(reply.into(), stop).await?;
         let result = client.probe(&ModelSelection::parse("ollama", "fixture:local")?).await;
         let request = fixture.await?;
-        assert_eq!(request["options"]["num_predict"], 256);
+        assert!(request.get("format").is_none());
         assert_eq!(request["messages"][0]["role"], "user");
-        assert_eq!(result.is_ok(), reply == "OK");
+        assert_eq!(result.is_ok(), valid);
     }
     Ok(())
 }
@@ -116,6 +134,7 @@ async fn assesses_a_stored_article_as_data_with_the_channel_topic() -> Result<()
     let result = client.assess(&selection, article, assessed_at).await.unwrap();
     assert!(matches!(result.timeliness, Rating::Unknown));
     let request = fixture.await?;
+    assert_eq!(request["format"], "json");
     let messages = request["messages"].as_array().unwrap();
     assert_eq!(messages[0]["role"], "system");
     assert_eq!(messages[1]["role"], "user");
@@ -149,6 +168,7 @@ async fn groups_a_batch_in_one_request_with_bounded_article_text() -> Result<()>
     let result = client.group(&selection, materials).await.unwrap();
     assert_eq!(result.groups, [vec![11, 23]]);
     let request = fixture.await?;
+    assert_eq!(request["format"], "json");
     assert_eq!(request["messages"][0]["role"], "system");
     let user = &request["messages"][1];
     assert_eq!(user["role"], "user");
@@ -183,6 +203,7 @@ async fn checks_event_evidence_using_saved_urls_and_visible_text() -> Result<()>
         .unwrap();
     assert_eq!(checked.findings[0].role, SourceRole::Primary);
     let request = fixture.await?;
+    assert_eq!(request["format"], "json");
     let data: Value = serde_json::from_str(request["messages"][1]["content"].as_str().unwrap())?;
     assert_eq!(data["articles"][0]["material_id"], 9);
     assert_eq!(data["articles"][0]["article_url"], "https://example.org/flight");
@@ -226,7 +247,9 @@ async fn writes_a_draft_with_the_configured_format_and_evidence_limits() -> Resu
         client.write(&model, &evidence, &format, 52).await.unwrap(),
         "Le lancement est annoncé."
     );
-    let messages = fixture.await?["messages"].clone();
+    let request = fixture.await?;
+    assert!(request.get("format").is_none());
+    let messages = &request["messages"];
     let input: Value = serde_json::from_str(messages[1]["content"].as_str().unwrap())?;
     assert_eq!(input["language"], "French");
     assert_eq!(input["style"], "News brief");

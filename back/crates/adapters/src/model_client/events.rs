@@ -3,7 +3,7 @@ use izvod_application::events::{EventGrouper, EventGrouping, EventMaterial};
 use izvod_application::model_settings::{ModelError, ModelSelection};
 use serde_json::json;
 
-use super::{ModelClient, excerpt};
+use super::{ModelClient, ReplyFormat, excerpt};
 
 const INSTRUCTIONS: &str = "Group reports that describe the same specific real-world occurrence, even across languages.
 Compare the action, participants, place and time. Publication dates can differ for reports about a single occurrence.
@@ -37,7 +37,7 @@ impl EventGrouper for ModelClient {
         let request = tokio::task::spawn_blocking(move || request(materials))
             .await
             .map_err(|_| ModelError::Provider)?;
-        let reply = self.chat(selection, request, 1024).await?;
+        let reply = self.chat(selection, request, 1024, ReplyFormat::Json).await?;
         let text = reply.trim();
         if !text.starts_with('{') {
             return Err(ModelError::Provider);

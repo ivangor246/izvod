@@ -5,7 +5,6 @@ use std::time::Duration;
 use anyhow::{Context, Result, ensure};
 use encoding_rs::{Encoding, UTF_8};
 use izvod_application::materials::collection::ArticleReader;
-use izvod_domain::rss::FeedUrl;
 use izvod_domain::web_url::WebUrl;
 use reqwest::{Client, Response, Url, redirect};
 use reqwest_ssrf_guard::Acl;
@@ -34,7 +33,7 @@ impl DocumentClient {
             .referer(false)
             .dns_resolver(Arc::new(acl.clone()))
             .redirect(redirect::Policy::custom(move |attempt| {
-                if FeedUrl::parse(attempt.url().as_str()).is_none() {
+                if WebUrl::parse(attempt.url().as_str()).is_none() {
                     return attempt.error("Invalid document redirect URL");
                 }
                 guarded_redirect.redirect(attempt)

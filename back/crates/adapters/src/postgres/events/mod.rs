@@ -5,12 +5,13 @@ mod draft_fixture;
 mod drafts;
 mod evidence;
 mod listing;
+mod merge;
 mod preparation;
 mod scheduled;
 mod scheduled_delivery;
 
 pub use preparation::PreparationLease;
-pub use scheduled_delivery::SlotCheck;
+pub use scheduled_delivery::QueuedDispatch;
 
 pub use scheduled::ClassificationLease;
 
@@ -120,6 +121,7 @@ impl EventStore for Postgres {
             };
             events.push(SavedEvent {
                 id,
+                merged_into: None,
                 material_ids: group.clone(),
             });
         }
@@ -128,14 +130,18 @@ impl EventStore for Postgres {
     }
 
     async fn find_event(&self, channel_id: i32, event_id: i64) -> Result<Option<SavedEvent>> {
-        let ids = sqlx::query_scalar(EVENT_MEMBERS)
-            .bind(channel_id)
-            .bind(event_id)
-            .fetch_all(&self.pool)
-            .await?;
-        Ok((!ids.is_empty()).then_some(SavedEvent {
+        let row: Option<(Option<i64>, Vec<i64>)> = sqlx::query_as(
+            "SELECT merged_into, ARRAY(SELECT id FROM izvod.materials WHERE channel_id = $1 AND event_id = $2
+                                       ORDER BY id) FROM izvod.events WHERE channel_id = $1 AND id = $2",
+        )
+        .bind(channel_id)
+        .bind(event_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(|(merged_into, material_ids)| SavedEvent {
             id: event_id,
-            material_ids: ids,
+            material_ids,
+            merged_into,
         }))
     }
 }

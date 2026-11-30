@@ -71,6 +71,7 @@ pub enum ModelError {
     MissingCredential,
     Storage(anyhow::Error),
     InvalidModel,
+    Timeout,
     Provider,
 }
 

@@ -17,7 +17,7 @@ interface Props {
   onBusy: (busy: boolean) => void
 }
 
-type Issue = 'assignmentUnknown' | 'classifyFailed' | 'assignmentMissing'
+type Issue = 'modelTimeout' | 'assignmentUnknown' | 'classifyFailed' | 'assignmentMissing'
   | 'materialMissing' | 'probeKey' | 'probeInvalid'
 
 export function EventAssignment({ channel, material, t, conflict, onReload, onExpired, onBusy }: Props) {
@@ -43,6 +43,7 @@ export function EventAssignment({ channel, material, t, conflict, onReload, onEx
       else if (code === 409) onReload(operation)
       else if (code === 404) setIssue(operation === 'assignment' ? 'assignmentMissing' : 'materialMissing')
       else if (operation === 'assignment') setIssue('assignmentUnknown')
+      else if (code === 504) setIssue('modelTimeout')
       else if (code === 502) setIssue('classifyFailed')
       else if (code === 503) setIssue('probeKey')
       else if (code === 422) setIssue('probeInvalid')
@@ -66,10 +67,10 @@ export function EventAssignment({ channel, material, t, conflict, onReload, onEx
   return (
     <section className="material-assignment" aria-labelledby="assignment-title">
       <h3 id="assignment-title">{t.event}</h3>
+      {conflict === 'assignment' && <p className="error" role="alert">{t.assignmentConflict}</p>}
       {material.event_id ? <p><a className="channel-link" href={eventPath(channel, material.event_id)}>
         {t.event} #{material.event_id}
       </a></p> : <>
-        {conflict === 'assignment' && <p className="error" role="alert">{t.assignmentConflict}</p>}
         {conflict === 'classification' && !review && <p className="error" role="alert">{t.classifyConflict}</p>}
         {issue && <p className="error" role="alert">{t[issue]}</p>}
         {check ? <button className="secondary" onClick={() => onReload()}>{t.readAssignment}</button> : (

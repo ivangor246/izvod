@@ -31,7 +31,8 @@ and assess relevance, timeliness, and reader interest. Group reports of the same
 story can still appear in another channel.
 
 The RSS adapter parses RSS and Atom documents using the final feed URL to resolve relative links. It keeps entries
-with an HTTP(S) article link and a title or body. Inline text or HTML takes precedence over the summary. The adapter
+with an HTTP(S) article link and a title or body. RSS 2.0 entries can use a GUID as their article URL when the item
+has no usable link and the GUID is a permalink. Inline text or HTML takes precedence over the summary. The adapter
 preserves source markup, citation fragments, and the publication date when supplied.
 
 Each material keeps its last saved assessment of relevance, timeliness, and reader interest. The assessment records
@@ -48,7 +49,7 @@ uncertain matches separate. The application checks that every selected material 
 The owner can save reviewed groups as channel events. Each material belongs to at most one event in its own channel.
 Saving a batch is atomic. Repeating the same grouping reuses the event IDs. Source URLs stay with the materials.
 
-An incoming article can join an existing event by owner choice or model comparison with recent representatives.
+An incoming article can join an existing event by owner choice or model comparison with archived and recent reports.
 The server groups the incoming article and one representative per candidate in one model call. Only its own group
 determines the assignment. Membership writes serialize per channel and recheck the candidates after inference.
 
@@ -115,10 +116,14 @@ Rejection excludes the revision. Collection schedules operate independently.
 ## Persistence
 
 PostgreSQL stores content, settings, owner sessions, and background jobs. Job leases allow interrupted work to resume.
-Both publication paths reserve the selected revision and its linked chat under the channel lock. This commits the
-decision to publish that text to that destination. A partial unique index allows one sent or unconfirmed attempt
-per channel event. Scheduled attempts also have a unique channel and local minute, including after a failed send or
-a daylight saving clock change. The worker records empty checks so other servers can take the next channel.
+Both publication paths reserve the selected revision and its linked chat under the channel lock.
+A manual send verifies the chat and bot IDs shown to the owner.
+A partial unique index allows one queued, unconfirmed, or sent attempt per channel event. Scheduled attempts also have
+a unique channel and local minute, including after a failed send or a daylight saving clock change.
+The worker records empty checks so other servers can take the next channel.
+A separate dispatcher claims one queued attempt at a time. Under the channel lock it rechecks the destination,
+weekly slot and eligibility of that revision. It marks stale attempts as not sent and eligible attempts as unconfirmed
+before contacting Telegram.
 Before sending, the adapter checks that the current token belongs to the linked bot.
 
 The server locks only the attempt row during the Telegram send. This excludes manual resolution while the request

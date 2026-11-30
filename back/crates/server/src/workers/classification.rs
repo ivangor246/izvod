@@ -1,21 +1,17 @@
-use std::time::Duration;
-
 use anyhow::Result;
 use izvod_adapters::postgres::Postgres;
 use izvod_application::events::{EventGrouper, assignment::compare};
 use tokio::time::timeout;
 
-pub(super) async fn classify_next(
-    database: &Postgres,
-    models: &impl EventGrouper,
-    has_credential_store: bool,
-) -> Result<bool> {
-    let Some(lease) = database.claim_classification(has_credential_store).await? else {
+use super::ModelJob;
+
+pub(super) async fn classify_next(database: &Postgres, models: &impl EventGrouper, job: ModelJob) -> Result<bool> {
+    let Some(lease) = database.claim_classification(job.has_credentials, job.lease()).await? else {
         return Ok(false);
     };
     let material_id = lease.material_id;
     let attempt = compare(database, models, lease.channel_id, material_id);
-    let comparison = match timeout(Duration::from_secs(90), attempt).await {
+    let comparison = match timeout(job.deadline, attempt).await {
         Ok(Ok(comparison)) => Some(comparison),
         Ok(Err(error)) => {
             tracing::warn!(material_id, ?error, "Background classification failed");
@@ -47,6 +43,7 @@ mod tests {
     use jiff::Timestamp;
 
     use super::*;
+    use crate::workers::TEST_JOB;
 
     enum Model {
         Together,
@@ -107,12 +104,12 @@ mod tests {
             insert(&db, channel, &format!("excluded-{n}"), &excluded).await?;
         }
         let first = insert(&db, channel, "first", &good).await?;
-        assert!(db.claim_classification(false).await?.is_none());
+        assert!(db.claim_classification(false, TEST_JOB.lease()).await?.is_none());
         db.set_auto_classify(channel, true).await?;
         db.clear_model_selection().await?;
         let (left, right) = tokio::try_join!(
-            classify_next(&db, &Model::Unavailable, false),
-            classify_next(&db, &Model::Unavailable, false)
+            classify_next(&db, &Model::Unavailable, TEST_JOB),
+            classify_next(&db, &Model::Unavailable, TEST_JOB)
         )?;
         assert_ne!(left, right);
         let event = db
@@ -123,10 +120,10 @@ mod tests {
             .event_id
             .unwrap();
         let incoming = insert(&db, channel, "incoming", &good).await?;
-        assert!(db.claim_classification(false).await?.is_none());
+        assert!(db.claim_classification(false, TEST_JOB.lease()).await?.is_none());
         db.set_model_selection(&ModelSelection::parse("ollama", "fixture")?)
             .await?;
-        let lease = db.claim_classification(false).await?.unwrap();
+        let lease = db.claim_classification(false, TEST_JOB.lease()).await?.unwrap();
         assert_eq!(lease.material_id, incoming);
         let comparison = compare(&db, &Model::Separate, channel, incoming).await.unwrap();
         db.save_assessment(channel, incoming, &good).await?;
@@ -139,23 +136,23 @@ mod tests {
                 .event_id
                 .is_none()
         );
-        assert!(classify_next(&db, &Model::Together, false).await?);
+        assert!(classify_next(&db, &Model::Together, TEST_JOB).await?);
         assert_eq!(
             db.find_material(channel, incoming).await?.unwrap().summary.event_id,
             Some(event)
         );
 
         let separate = insert(&db, channel, "other-event", &good).await?;
-        assert!(classify_next(&db, &Model::Separate, false).await?);
+        assert!(classify_next(&db, &Model::Separate, TEST_JOB).await?);
         let ambiguous = insert(&db, channel, "ambiguous", &good).await?;
-        assert!(!classify_next(&db, &Model::Unavailable, false).await?);
-        assert!(db.claim_classification(false).await?.is_none());
+        assert!(!classify_next(&db, &Model::Unavailable, TEST_JOB).await?);
+        assert!(db.claim_classification(false, TEST_JOB.lease()).await?.is_none());
         db.save_assessment(channel, ambiguous, &good).await?;
-        assert!(classify_next(&db, &Model::Together, false).await?);
+        assert!(classify_next(&db, &Model::Together, TEST_JOB).await?);
         let material = db.find_material(channel, ambiguous).await?.unwrap().summary;
         assert!(material.classification_review_required);
         assert_eq!(material.event_id, None);
-        assert!(db.claim_classification(false).await?.is_none());
+        assert!(db.claim_classification(false, TEST_JOB.lease()).await?.is_none());
         let queue = Some(MaterialQueue::ClassificationReview);
         let manual = insert(&db, channel, "manual-review", &good).await?;
         let other_event = db

@@ -73,10 +73,10 @@ pub(super) async fn save_report_locked(
     total: i64,
     report: &EvidenceReport,
 ) -> Result<bool> {
-    // Event membership is append-only; every attachment uses the same channel lock.
+    // Active events only gain members. Merges retire the source and share the channel lock with attachments.
     let updated = sqlx::query(
         "UPDATE izvod.events SET evidence = $4, evidence_material_count = $3, preparation_available_at = NULL
-         WHERE channel_id = $1 AND id = $2
+         WHERE channel_id = $1 AND id = $2 AND merged_into IS NULL
            AND (SELECT count(*) FROM izvod.materials WHERE channel_id = $1 AND event_id = $2) = $3",
     )
     .bind(channel)

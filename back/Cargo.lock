@@ -1364,6 +1364,7 @@ dependencies = [
  "izvod-domain",
  "jiff 1.0.3",
  "mime",
+ "quick-xml",
  "reqwest",
  "reqwest-ssrf-guard",
  "scraper",

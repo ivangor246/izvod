@@ -1,4 +1,4 @@
-import { ApiError, request } from '../../api'
+import { ApiError, request, type TelegramDestination } from '../../api'
 import { editorialJson, positiveInteger, readEditorial } from '../../editorialApi'
 
 export type Delivery = {
@@ -6,10 +6,10 @@ export type Delivery = {
   version: string
   chat_id: string
   bot_id: string
-} & ({ state: 'sent'; message_id: string } | { state: 'not_sent' | 'unconfirmed' })
+} & ({ state: 'sent'; message_id: string } | { state: 'queued' | 'not_sent' | 'unconfirmed' })
 
 export type DeliveryAction =
-  | { kind: 'publish'; version: string }
+  | { kind: 'publish'; version: string; destination: TelegramDestination }
   | { kind: 'sent'; attempt: string; message: string }
   | { kind: 'not_sent'; attempt: string }
 
@@ -35,7 +35,8 @@ export async function updateDelivery(path: string, action: DeliveryAction, signa
 function deliveryBody(action: DeliveryAction) {
   switch (action.kind) {
     case 'publish':
-      return `{"expected_version":${positiveInteger(action.version)}}`
+      return `{"expected_version":${positiveInteger(action.version)},`
+        + `"expected_chat_id":${action.destination.chat_id},"expected_bot_id":${action.destination.bot_id}}`
     case 'sent': {
       const message = positiveInteger(action.message)
       return `{"attempt_id":${positiveInteger(action.attempt)},"outcome":"sent","message_id":${message}}`

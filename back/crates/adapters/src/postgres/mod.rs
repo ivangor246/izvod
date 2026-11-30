@@ -13,7 +13,7 @@ mod scheduled_search;
 mod telegram;
 
 pub use credentials::CredentialStore;
-pub use events::{ClassificationLease, PreparationLease, SlotCheck};
+pub use events::{ClassificationLease, PreparationLease, QueuedDispatch};
 pub use publication_schedule::SaveSchedule;
 pub use scheduled_assessments::AssessmentLease;
 pub use scheduled_rss::FeedLease;
@@ -94,6 +94,9 @@ const INITIAL_SCHEMA_BEFORE_AUTO_PREPARATION: &str =
 const INITIAL_SCHEMA_BEFORE_MATCHING_EVENT_IDS: &str =
     "5f3020b0f06c3fb08c53ae7694f422a7b4ddbe4fc113e0a682698af53088256162ab2b87a18f6a30c20cb70b25a91880";
 
+const INITIAL_SCHEMA_BEFORE_ARCHIVE_SEARCH: &str =
+    "386f1db6021ccf05a4b3af5e822c6c7ddcd2a24b95da1c3f835b968f557968077c7222610f3001c1868af17ad0e6ecff";
+
 #[derive(Clone)]
 pub struct Postgres {
     pool: PgPool,
@@ -137,8 +140,8 @@ impl Postgres {
                     decode($10, 'hex'), decode($11, 'hex'), decode($12, 'hex'), decode($13, 'hex'),
                     decode($14, 'hex'), decode($15, 'hex'), decode($16, 'hex'), decode($17, 'hex'),
                     decode($18, 'hex'), decode($19, 'hex'), decode($20, 'hex'), decode($21, 'hex'), decode($22, 'hex'),
-                    decode($23, 'hex'), decode($24, 'hex'), decode($25, 'hex')))
-                OR (version = 2 AND checksum = decode($26, 'hex'))
+                    decode($23, 'hex'), decode($24, 'hex'), decode($25, 'hex'), decode($26, 'hex')))
+                OR (version = 2 AND checksum = decode($27, 'hex'))
              )",
         )
         .bind(INITIAL_SCHEMA_BEFORE_SESSIONS)
@@ -166,6 +169,7 @@ impl Postgres {
         .bind(INITIAL_SCHEMA_BEFORE_PUBLICATION_SCHEDULE)
         .bind(INITIAL_SCHEMA_BEFORE_AUTO_PREPARATION)
         .bind(INITIAL_SCHEMA_BEFORE_MATCHING_EVENT_IDS)
+        .bind(INITIAL_SCHEMA_BEFORE_ARCHIVE_SEARCH)
         .bind(SEPARATE_OWNER_SESSIONS)
         .execute(&mut *transaction)
         .await

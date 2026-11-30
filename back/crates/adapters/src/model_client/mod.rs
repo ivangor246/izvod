@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
 use genai::adapter::AdapterKind;
-use genai::chat::{ChatOptions, ChatRequest};
+use genai::chat::{ChatOptions, ChatRequest, ChatResponseFormat, ReasoningEffort, StopReason};
 use genai::resolver::{AuthData, Endpoint};
 use genai::{Client, ModelIden, ServiceTarget};
 use izvod_application::model_settings::{ModelError, ModelProvider, ModelSelection};
@@ -17,15 +17,21 @@ use reqwest::{Url, redirect};
 
 use crate::postgres::CredentialStore;
 
+enum ReplyFormat {
+    Text,
+    Json,
+}
+
 #[derive(Clone)]
 pub struct ModelClient {
     client: Client,
     ollama: Endpoint,
+    timeout: Duration,
     credentials: Option<Arc<CredentialStore>>,
 }
 
 impl ModelClient {
-    pub fn new(ollama_url: &str, credentials: Option<Arc<CredentialStore>>) -> Result<Self> {
+    pub fn new(ollama_url: &str, credentials: Option<Arc<CredentialStore>>, timeout: Duration) -> Result<Self> {
         let mut url = Url::parse(ollama_url).context("Invalid Ollama base URL")?;
         ensure!(
             matches!(url.scheme(), "http" | "https")
@@ -39,15 +45,17 @@ impl ModelClient {
         if !url.path().ends_with('/') {
             url.path_segments_mut().expect("HTTP URL has path segments").push("");
         }
-        let http = reqwest::Client::builder()
-            .redirect(redirect::Policy::none())
-            .timeout(Duration::from_secs(60))
-            .build()?;
+        let http = reqwest::Client::builder().redirect(redirect::Policy::none()).build()?;
         Ok(Self {
             client: Client::builder().with_reqwest(http).build()?,
             ollama: Endpoint::from_owned(url.as_str()),
+            timeout,
             credentials,
         })
+    }
+
+    pub fn timeout(&self) -> Duration {
+        self.timeout
     }
 
     pub fn has_credential_store(&self) -> bool {
@@ -55,16 +63,22 @@ impl ModelClient {
     }
 
     pub async fn probe(&self, selection: &ModelSelection) -> Result<(), ModelError> {
-        self.chat(selection, ChatRequest::from_user("Reply with the single word OK."), 256)
-            .await
-            .map(|_| ())
+        self.chat(
+            selection,
+            ChatRequest::from_user("Reply with the single word OK."),
+            256,
+            ReplyFormat::Text,
+        )
+        .await
+        .map(|_| ())
     }
 
     async fn chat(
         &self,
         selection: &ModelSelection,
         request: ChatRequest,
-        max_tokens: u32,
+        cloud_max_tokens: u32,
+        format: ReplyFormat,
     ) -> Result<String, ModelError> {
         let auth = match selection.provider.credential() {
             Some(id) => {
@@ -82,13 +96,23 @@ impl ModelClient {
             }
             None => AuthData::None,
         };
-        let (target, options) = self.target(selection, auth)?;
-        let options = options.with_max_tokens(max_tokens);
-        let response = self
-            .client
-            .exec_chat(target, request, Some(&options))
+        let (target, mut options) = self.target(selection, auth)?;
+        if selection.provider == ModelProvider::Ollama {
+            options = options.with_reasoning_effort(ReasoningEffort::Zero);
+            if matches!(format, ReplyFormat::Json) {
+                options = options.with_response_format(ChatResponseFormat::JsonMode);
+            }
+        } else {
+            options = options.with_max_tokens(cloud_max_tokens);
+        }
+        let inference = self.client.exec_chat(target, request, Some(&options));
+        let response = tokio::time::timeout(self.timeout, inference)
             .await
+            .map_err(|_| ModelError::Timeout)?
             .map_err(|_| ModelError::Provider)?;
+        if matches!(response.stop_reason, Some(StopReason::MaxTokens(_))) {
+            return Err(ModelError::Provider);
+        }
         response
             .into_first_text()
             .filter(|s| !s.trim().is_empty())

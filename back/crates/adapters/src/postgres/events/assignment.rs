@@ -6,18 +6,13 @@ use sqlx::PgConnection;
 
 use super::{Postgres, create_event, lock_channel};
 
-async fn candidates(connection: &mut PgConnection, channel_id: i32) -> Result<Vec<Candidate>> {
-    let rows: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT e.id, latest.id FROM izvod.events e
-         CROSS JOIN LATERAL (
-             SELECT m.id FROM izvod.materials m WHERE m.channel_id = e.channel_id AND m.event_id = e.id
-             ORDER BY m.id DESC LIMIT 1
-         ) latest WHERE e.channel_id = $1 ORDER BY latest.id DESC LIMIT $2",
-    )
-    .bind(channel_id)
-    .bind(MAX_CANDIDATES as i64)
-    .fetch_all(connection)
-    .await?;
+async fn candidates(connection: &mut PgConnection, channel_id: i32, material_id: i64) -> Result<Vec<Candidate>> {
+    let rows: Vec<(i64, i64)> = sqlx::query_as(include_str!("candidates.sql"))
+        .bind(channel_id)
+        .bind(material_id)
+        .bind(MAX_CANDIDATES as i64)
+        .fetch_all(connection)
+        .await?;
     Ok(rows
         .into_iter()
         .map(|(event_id, material_id)| Candidate { event_id, material_id })
@@ -43,8 +38,8 @@ impl AssignmentStore for Postgres {
         material_event(&mut *self.pool.acquire().await?, channel_id, material_id).await
     }
 
-    async fn candidates(&self, channel_id: i32) -> Result<Vec<Candidate>> {
-        candidates(&mut *self.pool.acquire().await?, channel_id).await
+    async fn candidates(&self, channel_id: i32, material_id: i64) -> Result<Vec<Candidate>> {
+        candidates(&mut *self.pool.acquire().await?, channel_id, material_id).await
     }
 
     async fn assign(&self, channel_id: i32, material_id: i64, decision: Decision<'_>) -> Result<Assignment> {
@@ -65,12 +60,13 @@ pub(super) async fn assign_locked(
     decision: Decision<'_>,
 ) -> Result<Assignment> {
     if let Decision::Reviewed(id) = decision {
-        let exists: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT FROM izvod.events WHERE channel_id = $1 AND id = $2)")
-                .bind(channel_id)
-                .bind(id)
-                .fetch_one(&mut *connection)
-                .await?;
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM izvod.events WHERE channel_id = $1 AND id = $2 AND merged_into IS NULL)",
+        )
+        .bind(channel_id)
+        .bind(id)
+        .fetch_one(&mut *connection)
+        .await?;
         if !exists {
             return Ok(Assignment::Missing);
         }
@@ -91,7 +87,7 @@ pub(super) async fn assign_locked(
             matching_event_ids,
             candidates: expected,
         } => {
-            if candidates(connection, channel_id).await? != expected {
+            if candidates(connection, channel_id, material_id).await? != expected {
                 return Ok(Assignment::Conflict);
             }
             if !matching_event_ids
@@ -174,7 +170,7 @@ mod tests {
             classify(&db, &NoModelCall, channel, ids[0]).await.unwrap(),
             Assignment::Assigned(first)
         );
-        let initial = db.candidates(channel).await?;
+        let initial = db.candidates(channel, ids[2]).await?;
         let batch = ReviewedGroups::new(vec![vec![ids[1]]]).unwrap();
         let SaveEvents::Saved { events, .. } = db.save_events(channel, &batch).await? else {
             anyhow::bail!("Expected the second event");
@@ -186,7 +182,7 @@ mod tests {
         };
         assert_eq!(db.assign(channel, ids[2], stale).await?, Assignment::Conflict);
 
-        let current = db.candidates(channel).await?;
+        let current = db.candidates(channel, ids[2]).await?;
         let ambiguous = Decision::Compared {
             matching_event_ids: &[second, first],
             candidates: &current,
@@ -231,12 +227,49 @@ mod tests {
         db.save_events(channel, &batch).await?;
         let reviewed = db.find_material(channel, ids[4]).await?.unwrap().summary;
         assert!(reviewed.matching_event_ids.is_empty());
-        let recent = db.candidates(channel).await?;
+        let recent = db.candidates(channel, ids[2]).await?;
         assert_eq!(recent.len(), MAX_CANDIDATES);
         assert_eq!(
             recent.iter().map(|c| c.material_id).collect::<Vec<_>>(),
             ids[4..].iter().rev().copied().collect::<Vec<_>>()
         );
+        sqlx::query("UPDATE izvod.materials SET title = 'Observatory detects signs of liquid water' WHERE id = $1")
+            .bind(ids[0])
+            .execute(&db.pool)
+            .await?;
+        let incoming: i64 = sqlx::query_scalar(
+            "INSERT INTO izvod.materials (channel_id, article_url, url_digest, body) VALUES
+             ($1, 'https://example.net/story', sha256('https://example.net/story'::bytea),
+              '<title>Observatory detects signs of liquid water on Mars</title>') RETURNING id",
+        )
+        .bind(channel)
+        .fetch_one(&db.pool)
+        .await?;
+        let from_archive = db.candidates(channel, incoming).await?;
+        assert_eq!(
+            from_archive[0],
+            Candidate {
+                event_id: first,
+                material_id: ids[0]
+            }
+        );
+        assert_eq!(from_archive.len(), MAX_CANDIDATES);
+        sqlx::query(
+            "INSERT INTO izvod.materials (channel_id,event_id,article_url,url_digest,title)
+             SELECT $1,$2,url,sha256(convert_to(url,'UTF8')),'Observatory detects signs of liquid water on Mars again'
+             FROM (SELECT 'https://example.org/wire/' || n AS url FROM generate_series(1,9) n) copies",
+        )
+        .bind(channel)
+        .bind(first)
+        .execute(&db.pool)
+        .await?;
+        sqlx::query("UPDATE izvod.materials SET title = 'Observatory detects signs of water on Mars' WHERE id = $1")
+            .bind(ids[1])
+            .execute(&db.pool)
+            .await?;
+        let candidates = db.candidates(channel, incoming).await?;
+        assert_eq!(candidates[0].event_id, first);
+        assert_eq!(candidates[1].event_id, second);
         Ok(())
     }
 }

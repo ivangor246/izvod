@@ -4,6 +4,7 @@ set -eu
 project_root=$(CDPATH='' cd "$(dirname "$0")/../.." && pwd)
 
 export COMPOSE_PROJECT_NAME="izvod-runtime-$(date +%s)-$$"
+export IZVOD_TEST_IMAGE="$COMPOSE_PROJECT_NAME-app:runtime-test"
 unset POSTGRES_DB POSTGRES_USER
 export POSTGRES_PASSWORD='runtime+@?pass&word'
 export IZVOD_PORT=0
@@ -19,7 +20,10 @@ cleanup() {
     if [ "$result" -ne 0 ]; then
         compose logs --tail=50 || true
     fi
-    compose down --volumes --rmi local || result=1
+    compose down --volumes || result=1
+    if docker image inspect "$IZVOD_TEST_IMAGE" >/dev/null 2>&1; then
+        docker image rm "$IZVOD_TEST_IMAGE" >/dev/null || result=1
+    fi
     exit "$result"
 }
 
@@ -269,11 +273,14 @@ for method in ["GET", "POST"]:
     request(method, f"{events_url}/1/evidence", 404)
 delivery_url = f"{events_url}/1/delivery"
 resolution = {"attempt_id": 1, "outcome": "not_sent"}
-for method, payload in [("GET", None), ("POST", {"expected_version": 1}), ("PUT", resolution)]:
+publish = {"expected_version": 1, "expected_chat_id": -42, "expected_bot_id": 3}
+for method, payload in [("GET", None), ("POST", publish), ("PUT", resolution)]:
     request(method, delivery_url, 401, payload, authenticated=False)
 request("GET", delivery_url, 404)
-request("POST", delivery_url, 404, {"expected_version": 1})
-request("POST", delivery_url, 422, {"expected_version": 0})
+request("POST", delivery_url, 404, publish)
+for invalid in [dict(expected_version=1), {**publish, "expected_version": 0},
+                {**publish, "expected_bot_id": -1}, {**publish, "expected_chat_id": 100}]:
+    request("POST", delivery_url, 422, invalid)
 request("PUT", delivery_url, 409, {"attempt_id": 1, "outcome": "not_sent"})
 request("PUT", delivery_url, 422, {"attempt_id": 1, "outcome": "sent", "message_id": 0})
 request("PUT", delivery_url, 422, {"attempt_id": 1})
@@ -683,7 +690,7 @@ expect_scheduled_retry() {
 }
 
 expect_legacy_role_upgrade() {
-    compose down --volumes --rmi local
+    compose down --volumes
     export COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME-legacy"
     compose --file "$project_root/back/scripts/fixtures/legacy-postgres.yaml" up --detach db
     wait_for 'The legacy database did not start with a superuser.' legacy_database_is_ready
@@ -697,7 +704,7 @@ expect_legacy_role_upgrade() {
 
     make -C "$project_root" restrict-db-role
     database_true 'SELECT NOT rolsuper FROM pg_roles WHERE rolname = current_user'
-    compose up --build --wait --wait-timeout 90 app
+    compose up --no-build --wait --wait-timeout 90 app
     host_address=$(compose port app 3000)
     updated_checksum=$(database_query "$checksum_query")
     [ -n "$updated_checksum" ]

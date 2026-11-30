@@ -11,7 +11,8 @@ pub(super) async fn settings(connection: &mut PgConnection, channel: i32, event:
     let row = sqlx::query_as::<_, (String, String, i32, i64)>(
         "SELECT c.post_language, c.post_style, c.post_max_characters,
                 COALESCE((SELECT max(version) FROM izvod.event_drafts WHERE channel_id = $1 AND event_id = $2), 0)
-         FROM izvod.events e JOIN izvod.channels c ON c.id = e.channel_id WHERE e.channel_id = $1 AND e.id = $2",
+         FROM izvod.events e JOIN izvod.channels c ON c.id = e.channel_id WHERE e.channel_id = $1 AND e.id = $2
+               AND e.merged_into IS NULL",
     )
     .bind(channel)
     .bind(event)

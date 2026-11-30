@@ -18,9 +18,17 @@ pub struct Delivery {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum DeliveryStatus {
+    Queued,
     Unconfirmed,
     Sent { message_id: i64 },
     NotSent,
+}
+
+#[derive(Clone, Copy)]
+pub struct ExpectedPublication {
+    pub version: i64,
+    pub chat_id: i64,
+    pub bot_id: i64,
 }
 
 pub struct PendingDelivery {
@@ -38,7 +46,12 @@ pub enum Reservation {
 pub trait DeliveryStore {
     type Guard: DeliveryGuard + Send;
 
-    fn reserve(&self, channel: i32, event: i64, version: i64) -> impl Future<Output = Result<Reservation>> + Send;
+    fn reserve(
+        &self,
+        channel: i32,
+        event: i64,
+        expected: ExpectedPublication,
+    ) -> impl Future<Output = Result<Reservation>> + Send;
     fn lock_attempt(&self, attempt: i64) -> impl Future<Output = Result<Option<Self::Guard>>> + Send;
 }
 
@@ -82,10 +95,10 @@ pub async fn publish(
     publisher: &impl Publisher,
     channel: i32,
     event: i64,
-    version: i64,
+    expected: ExpectedPublication,
 ) -> Result<Delivery, DeliveryError> {
     let pending = match store
-        .reserve(channel, event, version)
+        .reserve(channel, event, expected)
         .await
         .map_err(DeliveryError::Storage)?
     {

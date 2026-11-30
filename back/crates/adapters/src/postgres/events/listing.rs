@@ -59,7 +59,7 @@ impl EventReader for Postgres {
                  SELECT d.state, to_jsonb(d) AS delivery FROM izvod.telegram_deliveries d
                  WHERE channel_id = e.channel_id AND event_id = e.id ORDER BY attempt_id DESC LIMIT 1
              ) attempt ON true
-             WHERE e.channel_id = $1 AND ($2::bigint IS NULL OR e.id < $2)
+             WHERE e.channel_id = $1 AND e.merged_into IS NULL AND ($2::bigint IS NULL OR e.id < $2)
                AND (NOT $4 OR (draft.version IS NOT NULL AND draft.owner_approved IS NULL
                                AND (attempt.state IS NULL OR attempt.state = 'not_sent')))
                AND (NOT $5 OR attempt.state = 'unconfirmed')

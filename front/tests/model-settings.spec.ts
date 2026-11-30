@@ -92,6 +92,9 @@ test('probe errors allow retry and reflect a selection removed in another sessio
   status = 502
   await probe.click()
   await expect(error).toContainText('Could not confirm a reply')
+  status = 504
+  await probe.click()
+  await expect(error).toContainText('IZVOD_MODEL_TIMEOUT_SECONDS')
   status = 409
   await probe.click()
   await expect(error).toContainText('no selected model')

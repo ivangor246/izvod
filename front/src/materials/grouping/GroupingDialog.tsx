@@ -18,7 +18,7 @@ interface Props {
 }
 
 type Issue = 'probeMissing' | 'probeKey' | 'probeInvalid' | 'groupPreviewFailed' | 'groupSaveUnknown' |
-  'groupConflict' | 'materialMissing' | 'groupInvalid'
+  'groupConflict' | 'materialMissing' | 'groupInvalid' | 'modelTimeout'
 
 export function GroupingDialog({ channel, selected, t, onClose, onRefresh, onExpired }: Props) {
   const [slots, setSlots] = useState(() => selected.map((_, i) => i))
@@ -57,6 +57,7 @@ export function GroupingDialog({ channel, selected, t, onClose, onRefresh, onExp
         setIssue(code === 409 ? 'groupConflict' : code === 422 ? 'groupInvalid' : 'groupSaveUnknown')
       } else if (code === 409) setIssue('probeMissing')
       else if (code === 422) setIssue('probeInvalid')
+      else if (code === 504) setIssue('modelTimeout')
       else if (code === 503) setIssue('probeKey')
       else setIssue('groupPreviewFailed')
     } finally {

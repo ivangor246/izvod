@@ -35,7 +35,7 @@ export async function savedEvidence(channel: number, id: string, signal: AbortSi
 export async function checkEvidence(channel: number, id: string, signal: AbortSignal) {
   const response = await request(`channels/${channel}/events/${id}/evidence`, {
     method: 'POST',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]),
+    signal,
   })
   return editorialJson<SavedEvidence>(response)
 }

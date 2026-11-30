@@ -55,7 +55,16 @@ impl ReviewedGroups {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct SavedEvent {
     pub id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged_into: Option<i64>,
     pub material_ids: Vec<i64>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum MergeEvents {
+    Merged(i64),
+    Conflict,
+    Missing,
 }
 
 #[derive(Debug)]

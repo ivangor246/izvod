@@ -12,6 +12,7 @@ use izvod_domain::publication_settings::PostFormat;
 use izvod_domain::web_url::WebUrl;
 
 use super::*;
+use crate::workers::TEST_JOB;
 
 struct Fixture;
 
@@ -73,10 +74,13 @@ async fn prepares_first_event_drafts_in_the_background() -> Result<()> {
     let event = events[0].id;
     db.set_model_selection(&ModelSelection::parse("ollama", "fixture")?)
         .await?;
-    assert!(db.claim_preparation(false).await?.is_none());
+    assert!(db.claim_preparation(false, TEST_JOB.lease()).await?.is_none());
     db.set_auto_prepare(channel, true).await?;
 
-    let (left, right) = tokio::try_join!(db.claim_preparation(false), db.claim_preparation(false))?;
+    let (left, right) = tokio::try_join!(
+        db.claim_preparation(false, TEST_JOB.lease()),
+        db.claim_preparation(false, TEST_JOB.lease())
+    )?;
     assert_ne!(left.is_some(), right.is_some());
     let lease = left.or(right).unwrap();
     let late = prepare(&db, &Fixture, &lease).await?;
@@ -84,26 +88,26 @@ async fn prepares_first_event_drafts_in_the_background() -> Result<()> {
     db.set_auto_prepare(channel, true).await?;
     assert!(!db.finish_preparation(lease, Some(&late)).await?);
     assert!(db.saved_evidence(channel, event).await?.is_none());
-    assert!(prepare_next(&db, &Fixture, false).await?);
-    assert!(db.claim_preparation(false).await?.is_none());
+    assert!(prepare_next(&db, &Fixture, TEST_JOB).await?);
+    assert!(db.claim_preparation(false, TEST_JOB.lease()).await?.is_none());
 
     let log = material(&db, channel, "log").await?;
     db.assign(channel, log, Decision::Reviewed(event)).await?;
-    let lease = db.claim_preparation(false).await?.unwrap();
+    let lease = db.claim_preparation(false, TEST_JOB.lease()).await?.unwrap();
     assert!(lease.needs_evidence);
     let late = prepare(&db, &Fixture, &lease).await?;
     let manual = check_event(&db, &Fixture, channel, event).await.unwrap();
     assert!(!db.finish_preparation(lease, Some(&late)).await?);
     assert_eq!(db.saved_evidence(channel, event).await?.unwrap(), manual);
 
-    let lease = db.claim_preparation(false).await?.unwrap();
+    let lease = db.claim_preparation(false, TEST_JOB.lease()).await?.unwrap();
     assert!(!lease.needs_evidence);
     let stale = prepare(&db, &Fixture, &lease).await?;
     let extra = material(&db, channel, "followup").await?;
     db.assign(channel, extra, Decision::Reviewed(event)).await?;
     assert!(!db.finish_preparation(lease, Some(&stale)).await?);
-    assert!(prepare_next(&db, &Fixture, false).await?);
-    assert!(prepare_next(&db, &Fixture, false).await?);
+    assert!(prepare_next(&db, &Fixture, TEST_JOB).await?);
+    assert!(prepare_next(&db, &Fixture, TEST_JOB).await?);
 
     let draft = db.find_draft(channel, event, None).await?.unwrap();
     assert_eq!(draft.version, 1);
@@ -111,7 +115,7 @@ async fn prepares_first_event_drafts_in_the_background() -> Result<()> {
     assert_eq!(draft.draft.evidence.total_materials, 3);
     assert_eq!(draft.draft.text, "Launch recorded\n\nhttps://example.org/log");
     db.review_draft(channel, event, 1, ReviewStatus::Rejected).await?;
-    assert!(db.claim_preparation(false).await?.is_none());
+    assert!(db.claim_preparation(false, TEST_JOB.lease()).await?.is_none());
     db.clear_model_selection().await?;
     Ok(())
 }

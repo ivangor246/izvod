@@ -164,8 +164,7 @@ export function clearModel() {
 }
 
 export function probeModel() {
-  // Allow the server's 60-second probe to finish.
-  return request('settings/model/test', { method: 'POST', signal: AbortSignal.timeout(70_000) })
+  return request('settings/model/test', { method: 'POST' })
 }
 
 export const integrations = { telegram: 'Telegram', 'brave-search': 'Brave Search', ...cloudProviders }

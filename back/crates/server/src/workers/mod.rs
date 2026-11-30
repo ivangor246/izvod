@@ -15,6 +15,31 @@ use izvod_adapters::postgres::Postgres;
 use izvod_adapters::telegram::Telegram;
 use tokio::time::sleep;
 
+#[derive(Clone, Copy)]
+struct ModelJob {
+    has_credentials: bool,
+    deadline: Duration,
+}
+
+impl ModelJob {
+    fn new(has_credentials: bool, inference_timeout: Duration) -> Self {
+        Self {
+            has_credentials,
+            deadline: inference_timeout + Duration::from_secs(30),
+        }
+    }
+
+    fn lease(self) -> Duration {
+        self.deadline + Duration::from_secs(30)
+    }
+}
+
+#[cfg(test)]
+const TEST_JOB: ModelJob = ModelJob {
+    has_credentials: false,
+    deadline: Duration::from_secs(90),
+};
+
 pub async fn run(
     database: Postgres,
     documents: DocumentClient,
@@ -28,18 +53,20 @@ pub async fn run(
             poll("web search", || search::collect_next(&database, &documents, &search)).await;
         }
     };
-    let assessments = poll("assessment", || {
-        assessment::assess_next(&database, &models, models.has_credential_store())
-    });
+    let job = ModelJob::new(models.has_credential_store(), models.timeout());
+    let assessments = poll("assessment", || assessment::assess_next(&database, &models, job));
     let classifications = poll("classification", || {
-        classification::classify_next(&database, &models, models.has_credential_store())
+        classification::classify_next(&database, &models, job)
     });
     let preparations = poll("event preparation", || {
-        preparation::prepare_next(&database, &models, models.has_credential_store())
+        preparation::prepare_next(&database, &models, job)
     });
     let publications = async {
         if let Some(bot) = bot {
-            poll("publication", || publication::publish_next(&database, &bot)).await;
+            tokio::join!(
+                poll("publication schedule", || database.queue_publication_slot()),
+                poll("Telegram delivery", || publication::publish_next(&database, &bot))
+            );
         }
     };
     tokio::join!(

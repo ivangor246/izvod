@@ -19,10 +19,14 @@ Open a material to see its assessment or ask the selected model to rate its rele
 **Automatic grouping** groups assessed articles that qualify for the current channel topic.
 
 - **Find matching event** classifies one article. Use **Needs event review** to find ambiguous matches.
-  Expand a candidate to read its latest article before assigning the material.
+  Expand a candidate to read a representative article before assigning the material.
 - **Choose an existing event** lets you browse all channel events. Use **Create separate event** for a new story.
 - To group a batch, select up to eight articles across pages and choose **Group selected materials**.
   Arrange the groups yourself or preview a model suggestion, then save.
+
+If two saved events cover the same story, open the duplicate under **Events** and choose **Merge duplicate event**.
+Select the event to keep, verify both IDs, and choose **Confirm merge**. This moves the articles permanently.
+Check the surviving event’s evidence again. The old event link retains access to its draft history.
 
 ## Prepare and publish
 

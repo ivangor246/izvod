@@ -13,7 +13,8 @@ interface Props {
 type View = { phase: 'loading' | 'failed' | 'uncertain' } | { phase: 'ready'; saved: ModelSelection | null }
 type Operation = 'save' | 'clear' | 'probe'
 type Feedback = 'modelSaved' | 'modelCleared' | 'probeOk'
-type Issue = 'invalidModel' | 'oversizedModel' | 'probeFailed' | 'probeKey' | 'probeInvalid' | 'probeMissing'
+type Issue = 'modelTimeout' | 'invalidModel' | 'oversizedModel' | 'probeFailed' | 'probeKey'
+  | 'probeInvalid' | 'probeMissing'
 
 export function ModelSettings(props: Props) {
   const [open, setOpen] = useState(false)
@@ -96,6 +97,7 @@ function ModelDialog({ t, onExpired, onClose }: Props & { onClose: () => void })
         accept(null)
         setIssue('probeMissing')
       } else if (status === 503) setIssue('probeKey')
+      else if (status === 504) setIssue('modelTimeout')
       else if (status === 422) setIssue('probeInvalid')
       else setIssue('probeFailed')
     } finally {

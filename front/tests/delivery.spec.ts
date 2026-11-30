@@ -9,7 +9,7 @@ const message = '9223372036854775807'
 const chat = '-100234'
 const contentType = 'application/json'
 
-function receipt(state: 'sent' | 'not_sent' | 'unconfirmed') {
+function receipt(state: 'sent' | 'not_sent' | 'unconfirmed' | 'queued') {
   const fields = `"version":${version},"attempt_id":${attempt},"chat_id":${chat},"bot_id":41,"state":"${state}"`
   return state === 'sent' ? `{${fields},"message_id":${message}}` : `{${fields}}`
 }
@@ -42,7 +42,9 @@ test('publishing requires the displayed approved revision and reads back a lost 
       return posts ? route.fulfill({ contentType, body: receipt('sent') }) : route.fulfill({ status: 404 })
     }
     expect(route.request().method()).toBe('POST')
-    expect(route.request().postData()).toBe(`{"expected_version":${version}}`)
+    expect(route.request().postData()).toBe(
+      `{"expected_version":${version},"expected_chat_id":${chat},"expected_bot_id":41}`,
+    )
     posts++
     return route.abort('timedout')
   })
@@ -143,4 +145,19 @@ test('missing destination prevents publishing and an expired session returns to 
   await expect(dialog.getByRole('button', { name: 'Publish to Telegram', exact: false })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Refresh delivery status' }).click()
   await expect(page.getByLabel('Owner password', { exact: true })).toBeVisible()
+})
+
+test('a queued publication waits for dispatch before the owner can reconcile it', async ({ page }) => {
+  let started = false
+  await page.route(endpoint, route => {
+    expect(route.request().method()).toBe('GET')
+    return route.fulfill({ contentType, body: receipt(started ? 'unconfirmed' : 'queued') })
+  })
+  const dialog = await open(page)
+  await expect(dialog.getByRole('heading', { name: 'Queued · v' + version })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Publish to Telegram', exact: false })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Record outcome' })).toHaveCount(0)
+  started = true
+  await dialog.getByRole('button', { name: 'Refresh delivery status' }).click()
+  await expect(dialog.getByRole('button', { name: 'Record outcome' })).toBeVisible()
 })

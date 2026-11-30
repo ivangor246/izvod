@@ -11,7 +11,7 @@ export async function previewGroups(channel: number, ids: string[], signal: Abor
   const response = await request(`channels/${channel}/events/preview`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: `{"material_ids":${idList(ids)}}`,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(70_000)]),
+    signal,
   })
   const { groups } = await editorialJson<{ groups: (number | string)[][] }>(response)
   const partition = groups.map(group => group.map(String))

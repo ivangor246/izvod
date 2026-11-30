@@ -5,7 +5,7 @@ use izvod_application::model_settings::{ModelError, ModelSelection};
 use izvod_domain::publication_settings::PostFormat;
 use serde_json::json;
 
-use super::ModelClient;
+use super::{ModelClient, ReplyFormat};
 
 const INSTRUCTIONS: &str = "Write the plain text of a social media post in the specified language and style.
 Use only the supplied claim and evidence assessment. Preserve uncertainty and explain material contradictions.
@@ -33,6 +33,7 @@ impl DraftWriter for ModelClient {
             model,
             ChatRequest::from_user(data.to_string()).with_system(INSTRUCTIONS),
             4096,
+            ReplyFormat::Text,
         )
         .await
     }

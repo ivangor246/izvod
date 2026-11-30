@@ -5,8 +5,10 @@ mod workers;
 
 use std::env;
 use std::net::SocketAddr;
+use std::num::NonZeroU32;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use izvod_adapters::brave_search::BraveSearch;
@@ -75,7 +77,7 @@ async fn run() -> Result<()> {
                 Err(env::VarError::NotPresent) => "http://localhost:11434".to_owned(),
                 Err(error) => return Err(error).context("Invalid IZVOD_OLLAMA_URL"),
             };
-            let models = ModelClient::new(&ollama_url, credentials.clone())?;
+            let models = ModelClient::new(&ollama_url, credentials.clone(), model_timeout()?)?;
             let telegram = Telegram::new(credentials.clone())?;
             let scheduled_bot = credentials.as_ref().map(|_| telegram.clone());
             let app = http::router(
@@ -112,6 +114,23 @@ async fn initialize_database() -> Result<Postgres> {
     database.migrate().await?;
     tracing::info!("Database migrations applied");
     Ok(database)
+}
+
+fn model_timeout() -> Result<Duration> {
+    let value = match env::var("IZVOD_MODEL_TIMEOUT_SECONDS") {
+        Ok(value) => value,
+        Err(env::VarError::NotPresent) => String::new(),
+        Err(error) => return Err(error).context("Invalid IZVOD_MODEL_TIMEOUT_SECONDS"),
+    };
+    let seconds = if value.is_empty() {
+        300
+    } else {
+        value
+            .parse::<NonZeroU32>()
+            .context("IZVOD_MODEL_TIMEOUT_SECONDS must be a positive whole number of seconds")?
+            .get()
+    };
+    Ok(Duration::from_secs(u64::from(seconds)))
 }
 
 fn bind_address() -> Result<SocketAddr> {

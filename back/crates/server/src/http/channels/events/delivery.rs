@@ -3,7 +3,7 @@ use axum::http::StatusCode;
 use axum::{Extension, Json};
 use izvod_adapters::postgres::Postgres;
 use izvod_adapters::telegram::Telegram;
-use izvod_application::delivery::{self, Delivery, DeliveryError, PreparationError, SendError};
+use izvod_application::delivery::{self, Delivery, DeliveryError, ExpectedPublication, PreparationError, SendError};
 use serde::Deserialize;
 
 use super::super::{internal_error, telegram::destination_error};
@@ -11,7 +11,11 @@ use super::super::{internal_error, telegram::destination_error};
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub(in crate::http::channels) enum PublishRequest {
-    Object { expected_version: i64 },
+    Object {
+        expected_version: i64,
+        expected_chat_id: i64,
+        expected_bot_id: i64,
+    },
 }
 
 #[derive(Deserialize)]
@@ -36,12 +40,27 @@ pub(in crate::http::channels) async fn publish(
     State(db): State<Postgres>,
     Path((channel, event)): Path<(i32, i64)>,
     Extension(bot): Extension<Telegram>,
-    Json(PublishRequest::Object { expected_version }): Json<PublishRequest>,
+    Json(PublishRequest::Object {
+        expected_version,
+        expected_chat_id,
+        expected_bot_id,
+    }): Json<PublishRequest>,
 ) -> Result<Json<Delivery>, (StatusCode, &'static str)> {
     if expected_version <= 0 {
         return Err((StatusCode::UNPROCESSABLE_ENTITY, "Expected a positive draft version"));
     }
-    delivery::publish(&db, &bot, channel, event, expected_version)
+    if expected_chat_id >= 0 || expected_bot_id <= 0 {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Expected a negative chat ID and a positive bot ID",
+        ));
+    }
+    let expected = ExpectedPublication {
+        version: expected_version,
+        chat_id: expected_chat_id,
+        bot_id: expected_bot_id,
+    };
+    delivery::publish(&db, &bot, channel, event, expected)
         .await
         .map(Json)
         .map_err(|error| match error {

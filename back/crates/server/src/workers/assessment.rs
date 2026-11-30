@@ -1,21 +1,17 @@
-use std::time::Duration;
-
 use anyhow::Result;
 use izvod_adapters::postgres::Postgres;
 use izvod_application::assessment::{MaterialAssessor, evaluate};
 use tokio::time::timeout;
 
-pub(super) async fn assess_next(
-    database: &Postgres,
-    models: &impl MaterialAssessor,
-    has_credential_store: bool,
-) -> Result<bool> {
-    let Some(lease) = database.claim_assessment(has_credential_store).await? else {
+use super::ModelJob;
+
+pub(super) async fn assess_next(database: &Postgres, models: &impl MaterialAssessor, job: ModelJob) -> Result<bool> {
+    let Some(lease) = database.claim_assessment(job.has_credentials, job.lease()).await? else {
         return Ok(false);
     };
     let material_id = lease.material_id;
     let attempt = evaluate(database, models, lease.channel_id, material_id);
-    let result = match timeout(Duration::from_secs(90), attempt).await {
+    let result = match timeout(job.deadline, attempt).await {
         Ok(Ok(saved)) => Some(saved),
         Ok(Err(error)) => {
             tracing::warn!(material_id, ?error, "Background assessment failed");
@@ -43,6 +39,7 @@ mod tests {
     use jiff::Timestamp;
 
     use super::*;
+    use crate::workers::TEST_JOB;
 
     struct FixtureModel;
 
@@ -79,25 +76,25 @@ mod tests {
         insert(&db, channel, "article").await?;
         let local = ModelSelection::parse("ollama", "fixture")?;
         db.set_model_selection(&local).await?;
-        assert!(db.claim_assessment(false).await?.is_none());
+        assert!(db.claim_assessment(false, TEST_JOB.lease()).await?.is_none());
         db.set_auto_assess(channel, true).await?;
         db.set_model_selection(&ModelSelection::parse("openai", "fixture")?)
             .await?;
-        assert!(db.claim_assessment(false).await?.is_none());
+        assert!(db.claim_assessment(false, TEST_JOB.lease()).await?.is_none());
         db.set_model_selection(&local).await?;
         let (first, second) = tokio::try_join!(
-            assess_next(&db, &FixtureModel, false),
-            assess_next(&db, &FixtureModel, false)
+            assess_next(&db, &FixtureModel, TEST_JOB),
+            assess_next(&db, &FixtureModel, TEST_JOB)
         )?;
         assert_ne!(first, second);
-        assert!(db.claim_assessment(false).await?.is_none());
+        assert!(db.claim_assessment(false, TEST_JOB.lease()).await?.is_none());
 
         insert(&db, channel, "unavailable").await?;
-        assert!(!assess_next(&db, &FixtureModel, false).await?);
-        assert!(db.claim_assessment(false).await?.is_none());
+        assert!(!assess_next(&db, &FixtureModel, TEST_JOB).await?);
+        assert!(db.claim_assessment(false, TEST_JOB.lease()).await?.is_none());
 
         insert(&db, channel, "manual").await?;
-        let lease = db.claim_assessment(false).await?.unwrap();
+        let lease = db.claim_assessment(false, TEST_JOB.lease()).await?.unwrap();
         let id = lease.material_id;
         let mut background = evaluate(&db, &FixtureModel, channel, id).await.unwrap();
         background.result.reason = "Late background result".into();

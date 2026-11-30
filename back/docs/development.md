@@ -59,11 +59,20 @@ The server trims surrounding spaces. An empty identifier, a control character, o
 Selection works before credentials are configured. Saving a model makes no provider request.
 
 An owner can call `POST /api/v1/settings/model/test` with an empty body to send a short prompt to the selected model.
-Each call can consume provider quota. The timeout is 60 seconds and the output limit is 256 tokens.
-A nonempty text reply returns `204`. No selection returns `409`, a missing cloud key or master key returns `503`,
-and a failed provider request or empty reply returns `502`.
+The cloud probe can consume provider quota and limits output to 256 tokens. A complete, nonempty reply returns `204`.
+No selection returns `409`, a missing key returns `503`, and a failed provider request or empty reply returns `502`.
+
+All model calls share a 300-second inference timeout by default. Set `IZVOD_MODEL_TIMEOUT_SECONDS` to a positive
+whole number in `.env` and run `make up` to change it, for example when using a slower local model. Expiration
+returns `504`. If deploying behind a reverse proxy, allow extra response time for database reads and writes.
+Background assessment, classification, and preparation use the same inference timeout plus 30 seconds for
+processing. Their database leases allow a further 30 seconds for storing the result.
+
 Yandex expects a model URI such as `gpt://<folder>/<model>/latest`. An invalid URI returns `422` during the probe.
 
+Izvod requests direct answers from Ollama and enables JSON mode for assessment, grouping, and evidence checks.
+Ollama keeps the generation token limit configured in the model. Reasoning models may need a longer inference timeout.
+The server rejects truncated replies, including partial draft text.
 Ollama uses no integration key. Set `IZVOD_OLLAMA_URL` to a base URL reachable from the server.
 The default is `http://localhost:11434` outside Compose and `http://host.docker.internal:11434` inside Compose.
 On Linux, a host Ollama instance must listen on an address reachable from the Docker network.
@@ -211,7 +220,7 @@ The body is `{"enabled":true}` or `{"enabled":false}` (default). Enabling backgr
 previously collected materials without an assessment. Each model call can consume provider quota.
 The worker starts when a model is selected. Cloud providers also require a master key and a saved provider key.
 Each server processes one material at a time, starting with the lowest eligible material ID. A failed attempt
-can retry after 15 minutes. An interrupted worker's lease expires after two minutes. Disabling the setting stops
+can retry after 15 minutes. An interrupted job is reclaimed after its lease expires. Disabling the setting stops
 new claims and lets an in-progress assessment finish. Manual requests remain available.
 
 ### Event grouping preview
@@ -268,9 +277,10 @@ returns `404`. A material assigned to another event returns `409`. The eight-mat
 An event can grow beyond eight members.
 
 An empty `POST /api/v1/channels/{id}/materials/{material_id}/classify` chooses and saves an event for the owner.
-The server takes the highest material ID from each saved event in the channel, then compares the article with at most
-seven representatives in descending material ID order. This favors recently collected reports. Older events outside
-this window can still receive materials by explicit attachment.
+PostgreSQL searches assigned articles throughout the channel using a trigram index on their title, the HTML title
+of an imported article, or its opening text. The closest matching articles nominate their events. Remaining places
+go to representatives of recently created events. The model compares at most seven distinct events in one request.
+Different wording or languages can still hide a match. The owner can choose any event or merge a duplicate later.
 
 A unique match joins the event. A singleton result creates a new event. If there are no candidates, the server creates
 the first event without calling the model. Classifying an assigned material returns its existing event without a call.
@@ -280,6 +290,15 @@ Inspect those events and attach the material to the chosen event, or save it as 
 If the candidate list changes during inference, the server returns an empty `409` and the owner can retry.
 A concurrent assignment of the material is preserved. Model errors use the grouping preview's status codes.
 
+### Merging duplicate events
+
+Use `PUT /api/v1/channels/{id}/events/{target}/merged-events/{source}` to move all articles to the surviving target.
+Success returns its `event_id`, including after a repeat request. The retired event remains readable with an empty
+`material_ids` list and a `merged_into` link. Its draft history stays at the old ID. Check the combined evidence
+before preparing another draft. Saved match suggestions follow the surviving event.
+A queued or unconfirmed delivery on either event returns `409`. A published event can serve as the target only.
+Both events must belong to the same channel. A missing event returns `404`.
+
 ### Automatic event classification
 
 An owner can enable background grouping with `PUT /api/v1/channels/{id}/classification-settings` and
@@ -287,9 +306,9 @@ An owner can enable background grouping with `PUT /api/v1/channels/{id}/classifi
 materials. A manual or automatic assessment must match the channel's current topic and rate all three criteria
 `medium` or `high`. After a topic change, reassess an older article to make it eligible for the new topic.
 
-The worker uses the same candidate window and matching rules as manual classification. Comparing against existing
+The worker uses the same archive search and matching rules as manual classification. Comparing against existing
 events requires a configured model and can consume provider quota. A changed candidate list can retry after five
-seconds, a failed comparison after 15 minutes, and an interrupted attempt after its two-minute lease expires.
+seconds, a failed comparison after 15 minutes, and an interrupted attempt after its lease expires.
 Disabling grouping prevents the worker from saving an in-flight result while the setting is disabled.
 
 Multiple matches set `classification_review_required` in the material list and detail. The worker skips the material
@@ -397,17 +416,22 @@ changes during verification, PUT returns `409`.
 
 ### Publishing an approved draft
 
-An owner can publish with `POST /api/v1/channels/{id}/events/{event_id}/delivery` and `{"expected_version":3}`.
+An owner can publish with `POST /api/v1/channels/{id}/events/{event_id}/delivery`. Send the approved version
+and the linked chat and bot IDs as displayed, for example
+`{"expected_version":3,"expected_chat_id":-1001234567890,"expected_bot_id":41}`.
+If the destination changes before reservation, the server returns `409`.
 The latest revision must be approved and its evidence and format must still be current. The channel must be linked.
 Izvod sends the stored plain text, including its citations, in one message using
 [sendMessage](https://core.telegram.org/bots/api#sendmessage).
 
 A successful response includes the attempt ID, revision, bot, chat, and Telegram message ID.
-Repeating POST for the published revision returns the same receipt. Another revision of that event returns `409`.
-GET on the same URL reads the most recent attempt. It returns `404` before the first attempt.
+Repeating POST for the published revision and destination returns the same receipt.
+Another revision of that event returns `409`. GET on the same URL reads the most recent attempt.
+It returns `404` before the first attempt.
 
 | State | Owner action |
 | --- | --- |
+| `queued` | A scheduled post is waiting for its turn. Refresh to see the result. |
 | `sent` | Use `chat_id` and `message_id` to locate the post. |
 | `not_sent` | Correct the reported problem and repeat POST. |
 | `unconfirmed` | Wait for the request to finish, then inspect the recorded chat for the post. |
@@ -440,7 +464,10 @@ only owner-approved drafts qualify. With `auto_publish: true`, a pending draft a
 passes the channel policy. Rejected revisions always stay out of the queue. The worker considers only the latest
 revision, rechecks its evidence and format, and chooses the eligible event with the lowest ID.
 
-The worker checks the current local minute. A missed slot expires. A slot with a reserved attempt is consumed even
+The scheduler reserves eligible drafts in PostgreSQL during the current local minute. A separate worker sends queued
+attempts, including after restart. It skips a queued post if its weekly time was removed, the destination changed,
+or the revision, format, evidence or approval no longer qualifies. A skipped attempt is recorded as `not_sent`.
+A missed slot expires. A reserved slot is consumed even
 if Telegram rejects the send. A repeated local time during a clock change permits only one reservation.
 Use the event delivery endpoint to inspect or reconcile the attempt.
 
@@ -461,6 +488,7 @@ the host port. Inside the app container, the HTTP port is fixed. Set `RUST_LOG` 
 `GET /health` returns `200` while the server is running. `GET /ready` returns `200` when PostgreSQL responds
 and `503` when it does not.
 
+The PostgreSQL installation must include the bundled `pg_trgm` and `btree_gist` extensions for archive search.
 The server applies embedded SQLx migrations before it starts accepting requests. Use `make migrate` to run the same
 migrations without starting the HTTP server. Group small, related schema changes in one pending file under
 [migrations](../crates/adapters/migrations/). Use a new numbered file for a separate schema change or to extend an
