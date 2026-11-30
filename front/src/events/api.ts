@@ -12,6 +12,11 @@ interface EventSummary {
   delivery: Pick<Delivery, 'version' | 'state'> | null
 }
 
+export interface SavedEvent {
+  id: string
+  material_ids: string[]
+}
+
 export const eventsPerPage = 20
 
 export function events(channel: number, queue: EventQueue, before: string | undefined, signal: AbortSignal) {
@@ -22,7 +27,7 @@ export function events(channel: number, queue: EventQueue, before: string | unde
 }
 
 export function eventDetails(channel: number, id: string, signal: AbortSignal) {
-  return readEditorial<{ id: string; material_ids: string[] }>(`channels/${channel}/events/${id}`, signal)
+  return readEditorial<SavedEvent>(`channels/${channel}/events/${id}`, signal)
 }
 
 export function eventPath(channel: number, id?: string) {

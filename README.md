@@ -29,6 +29,8 @@ Choose **Automatic assessment** on the materials page to include new and previou
 Enable **Automatic grouping** on the same page to group assessed materials that qualify for the channel's current topic.
 Choose **Find matching event** in a material's details to classify it. Use **Needs event review** to find ambiguous
 matches, inspect the latest article from each suggested event, and assign the material or create a separate event.
+To group several articles together, select up to eight in **Materials**, including articles on different pages.
+Choose **Group selected materials** to arrange them manually or ask the model for a suggestion, then save the groups.
 Open **Events** to browse grouped articles and their sources. Filter by drafts awaiting review or by unconfirmed
 Telegram deliveries. Each entry shows the latest draft and delivery status when available.
 Open an event to read its evidence report or choose **Check evidence** to compare the claim with its sources.

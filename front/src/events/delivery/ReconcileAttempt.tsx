@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react'
 import { ReadResult } from '../../components/ReadResult'
 import type { Messages } from '../../copy'
 import { draftRevision } from '../drafts/api'
-import { validPositiveId, type Delivery, type DeliveryAction } from './api'
+import { validPositiveId } from '../../editorialApi'
+import type { Delivery, DeliveryAction } from './api'
 
 interface Props {
   delivery: Delivery

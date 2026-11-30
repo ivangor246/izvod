@@ -5,6 +5,15 @@ const integerTextFields = new Set([
 ])
 const idArrays = new Set(['matching_event_ids', 'material_ids', 'authoritative_material_ids'])
 
+export function validPositiveId(value: string) {
+  return /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n
+}
+
+export function positiveInteger(value: string) {
+  if (!validPositiveId(value)) throw new Error('Expected a positive 64-bit integer')
+  return value
+}
+
 export async function editorialJson<T>(response: Response): Promise<T> {
   // Preserve the source digits before converting identifiers and versions to strings.
   return JSON.parse(await response.text(), (key, value, context?: { source?: string }) => {

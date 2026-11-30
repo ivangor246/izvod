@@ -124,6 +124,15 @@ export const copy = {
     deliveryFailed: 'Telegram could not complete the request. Check the destination and the recorded attempt.',
     unconfirmed: 'Unconfirmed', sent: 'Sent', not_sent: 'Not sent',
     event: 'Event', classify: 'Find matching event', createEvent: 'Create separate event',
+    groupMaterials: 'Group selected materials', selectMaterial: 'Select material', clearSelection: 'Clear selection',
+    group: 'Group', suggestGroups: 'Suggest groups with AI', grouping: 'Comparing selected materials…',
+    saveGroups: 'Save groups', groupsSaved: 'Event groups saved.', refreshMaterials: 'Reload materials',
+    groupHelp: 'Give articles about the same event the same group number. You can ask the model for a suggestion '
+      + 'when at least two articles are selected.',
+    groupPreviewFailed: 'Could not get a grouping suggestion. Try again or arrange the groups manually.',
+    groupSaveUnknown: 'Could not confirm the save. Retrying the same groups returns their saved events.',
+    retryGroupSave: 'Retry the same groups', groupConflict: 'A saved event overlaps these groups. Reload the materials '
+      + 'and check their event assignments.', groupInvalid: 'The server rejected these groups. Check their members.',
     classifyHelp: 'Compares the article with recent events using the selected model when needed.',
     chooseMatch: 'Review the candidate events and choose where this article belongs.',
     legacyReview: 'No candidates were saved. Compare again or create a separate event.',
@@ -323,6 +332,16 @@ export const copy = {
     deliveryFailed: 'Не удалось завершить запрос к Telegram. Проверьте привязку канала и статус попытки.',
     unconfirmed: 'Без подтверждения', sent: 'Отправлено', not_sent: 'Не отправлено',
     event: 'Событие', classify: 'Подобрать событие', createEvent: 'Создать отдельное событие',
+    groupMaterials: 'Сгруппировать выбранные', selectMaterial: 'Выбрать материал', clearSelection: 'Снять выбор',
+    group: 'Группа', suggestGroups: 'Предложить группы с ИИ', grouping: 'Сравниваем выбранные материалы…',
+    saveGroups: 'Сохранить группы', groupsSaved: 'Группы событий сохранены.', refreshMaterials: 'Обновить материалы',
+    groupHelp: 'Назначьте статьям об одном событии одинаковый номер группы. Если выбраны хотя бы две статьи, '
+      + 'можно попросить модель предложить группы.',
+    groupPreviewFailed: 'Не удалось получить предложение модели. Повторите запрос или распределите статьи вручную.',
+    groupSaveUnknown: 'Не удалось подтвердить сохранение. Повтор той же группировки вернёт сохранённые события.',
+    retryGroupSave: 'Повторить сохранение', groupConflict: 'Группы пересекаются с сохранённым событием. '
+      + 'Обновите список и проверьте привязку материалов.',
+    groupInvalid: 'Сервер отклонил группы. Проверьте их состав.',
     classifyHelp: 'Сервер сравнит статью с недавними событиями, при необходимости обратившись к выбранной модели.',
     chooseMatch: 'Сравните предложенные события и выберите подходящее для этой статьи.',
     legacyReview: 'Кандидаты не сохранены. Повторите сравнение или создайте отдельное событие.',

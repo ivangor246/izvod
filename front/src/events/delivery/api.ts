@@ -1,5 +1,5 @@
 import { ApiError, request } from '../../api'
-import { editorialJson, readEditorial } from '../../editorialApi'
+import { editorialJson, positiveInteger, readEditorial } from '../../editorialApi'
 
 export type Delivery = {
   attempt_id: string
@@ -12,15 +12,6 @@ export type DeliveryAction =
   | { kind: 'publish'; version: string }
   | { kind: 'sent'; attempt: string; message: string }
   | { kind: 'not_sent'; attempt: string }
-
-export function validPositiveId(value: string) {
-  return /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n
-}
-
-function integer(value: string) {
-  if (!validPositiveId(value)) throw new Error('Expected a positive 64-bit integer')
-  return value
-}
 
 export async function latestDelivery(path: string, signal: AbortSignal) {
   try {
@@ -44,10 +35,12 @@ export async function updateDelivery(path: string, action: DeliveryAction, signa
 function deliveryBody(action: DeliveryAction) {
   switch (action.kind) {
     case 'publish':
-      return `{"expected_version":${integer(action.version)}}`
-    case 'sent':
-      return `{"attempt_id":${integer(action.attempt)},"outcome":"sent","message_id":${integer(action.message)}}`
+      return `{"expected_version":${positiveInteger(action.version)}}`
+    case 'sent': {
+      const message = positiveInteger(action.message)
+      return `{"attempt_id":${positiveInteger(action.attempt)},"outcome":"sent","message_id":${message}}`
+    }
     case 'not_sent':
-      return `{"attempt_id":${integer(action.attempt)},"outcome":"not_sent"}`
+      return `{"attempt_id":${positiveInteger(action.attempt)},"outcome":"not_sent"}`
   }
 }

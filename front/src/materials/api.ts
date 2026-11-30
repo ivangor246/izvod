@@ -1,3 +1,4 @@
+import { saveGroups } from './grouping/api'
 import { eventDetails } from '../events/api'
 import { editorialJson, readEditorial } from '../editorialApi'
 import { ApiError, request } from '../api'
@@ -46,14 +47,7 @@ export function attachMaterial(channel: number, id: string, event: string, signa
 }
 
 export function createMaterialEvent(channel: number, id: string, signal: AbortSignal) {
-  // The endpoint expects a JSON integer, even for IDs beyond JavaScript's safe integer range.
-  if (!/^[1-9]\d*$/.test(id)) throw new Error('Invalid material ID')
-  return request(`channels/${channel}/events`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: `{"groups":[[${id}]]}`,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-  })
+  return saveGroups(channel, [[id]], signal)
 }
 
 export async function eventRepresentative(channel: number, event: string, signal: AbortSignal) {
